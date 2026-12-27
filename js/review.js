@@ -49,9 +49,12 @@ export function reviewScreen(app, root, id) {
   }
   /** Save the player's own serious errors as personal puzzles. */
   function collect() { if (g.variant !== 'standard' || rec.collected) return; rec.collected = 1; let n = 0; res.moves.forEach((m, i) => { if ((m.white ? 'w' : 'b') !== me || m.drop < 14 || m.before < 25 || !evals[i].best || n >= 6) return; const key = rec.id + '-' + i; store.puzzles.mistakes.unshift({ key, fen: g.fens[i], best: evals[i].best, played: g.history[i].san }); n++; }); store.puzzles.mistakes.length = Math.min(store.puzzles.mistakes.length, 120); if (n) toast(`${n} of your mistakes saved as puzzles`); award(app); }
+  /** Against a bot or Echo only the player's own numbers; between two people, both sides under their names. */
   function summary() {
-    const row = (k) => { const c = (w) => res.moves.filter((m) => m.white === w && m.k === k).length; return c(true) + c(false) ? `<tr><td class="num">${c(true)}</td><th><i class="g ${k}">${GRADES[k][1]}</i>${GRADES[k][0]}</th><td class="num">${c(false)}</td></tr>` : ''; };
-    $('#vd', root).innerHTML = `<table class="sum"><tr class="acc"><td class="num big">${res.w?.toFixed(1) ?? '–'}</td><th>Accuracy</th><td class="num big">${res.b?.toFixed(1) ?? '–'}</td></tr>${Object.keys(GRADES).map(row).join('')}</table>`;
+    const own = me && ['bot', 'echo'].includes(rec.mode), sides = own ? [me] : ['w', 'b'], n = (c, k) => res.moves.filter((m) => (m.white ? 'w' : 'b') === c && m.k === k).length;
+    const head = (c) => { const side = c === 'w' ? 'White' : 'Black', name = nm(c); return `<th scope="col"><b>${esc(name)}</b>${name === side ? '' : `<small>${side}</small>`}</th>`; };
+    const line = (label, cell, cls = '') => { const v = sides.map((c) => `<td class="num ${cls}">${cell(c)}</td>`), l = `<th scope="row">${label}</th>`; return `<tr class="${cls ? 'acc' : ''}">${own ? l + v[0] : v[0] + l + v[1]}</tr>`; };
+    $('#vd', root).innerHTML = `<table class="sum ${own ? 'own' : ''}"><tr class="names">${own ? '<th></th>' + head(me) : `${head('w')}<th></th>${head('b')}`}</tr>${line('Accuracy', (c) => res[c]?.toFixed(1) ?? '–', 'big')}${Object.keys(GRADES).filter((k) => sides.some((c) => n(c, k))).map((k) => line(`<i class="g ${k}">${GRADES[k][1]}</i>${GRADES[k][0]}`, (c) => n(c, k))).join('')}</table>`;
   }
   function graph() {
     const W = 340, H = 74, n = evals.length - 1 || 1, X = (i) => (i / n) * W, Y = (s) => H - (winPct(s) / 100) * H; const d = evals.map((e, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(e.s).toFixed(1)}`).join('');
