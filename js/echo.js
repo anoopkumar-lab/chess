@@ -27,11 +27,11 @@ export function echoLearn(game, color, result, opening) {
   game.history.forEach((h, i) => { if (i > 15 || h.piece.color !== color) return; const row = (E.book[key(game.fens[i])] ||= {}), m = (row[h.uci] ||= [0, 0]); m[0]++; m[1] += result; });
   const ks = Object.keys(E.book); if (ks.length > 1500) for (const k of ks.slice(0, ks.length - 1500)) delete E.book[k];
   const step = 60 / Math.sqrt(Math.min(E.games, 9)); E.offset = clamp(E.offset + (0.5 - result) * 2 * step, -400, 400);
-  const notes = [];
+  const notes = [result === 1 ? 'will ease off a little' : result ? 'holds its strength' : 'will play stronger'];
   if (E.trial) { if (result >= 0.5) { E.genes = E.trial; E.gen++; notes.push(`kept its new style (${styleWord(E.genes)})`); } else notes.push('dropped a style that failed'); E.trial = null; }
   if (result < 1) { const j = (v) => Math.round(clamp(v + (Math.random() * 2 - 1) * 35, 50, 190)); E.trial = { attack: j(E.genes.attack), mobility: j(E.genes.mobility) }; notes.push(`will try ${styleWord(E.trial)} next time`); }
   if (opening) notes.push(result === 0 ? `now trusts the ${opening} less` : result === 1 ? `will repeat the ${opening}` : `is unsure about the ${opening}`);
-  E.log.unshift({ t: Date.now(), r: result, note: `Echo ${notes.join(', ') || 'learned nothing new'}.` }); E.log.length = Math.min(E.log.length, 20);
+  E.log.unshift({ t: Date.now(), r: result, note: `Echo ${notes.join(', ')}.` }); E.log.length = Math.min(E.log.length, 20);
   save(); return E.log[0].note;
 }
 export const styleWord = (g) => (g.attack > 125 ? 'a sharper attack' : g.attack < 80 ? 'calmer king play' : g.mobility > 125 ? 'more active pieces' : g.mobility < 80 ? 'a tighter setup' : 'a balanced style');

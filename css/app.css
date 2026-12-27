@@ -76,5 +76,5 @@ nav { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--pa
 }
 @media (hover: hover) { .btn:hover:not(:disabled), .card:hover, .tool:hover:not(:disabled), .chip:not(.still):hover, .bot:hover { filter: brightness(1.12); } :root[data-theme=light] :is(.btn, .card, .tool, .chip, .bot):hover { filter: brightness(.96); } }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } .bubble { animation: none; } }
-@supports (width: round(down, 10px, 8px)) { .play-wrap:not(.review) .board-col { width: round(down, var(--b), 8px); } }
+@supports (width: round(down, 10px, 8px)) { @media (min-width: 900px) { .play-wrap:not(.review) .board-col { width: round(down, var(--b), 8px); } } }
 @media (min-width: 900px) { .bots { grid-template-columns: repeat(4, 1fr); } #rt { max-width: 560px; } }
