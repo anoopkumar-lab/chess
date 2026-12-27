@@ -1,6 +1,7 @@
 // Everything the app remembers, in one versioned record on this device.
+import { NAME } from './name.js';
 import { newRating } from './glicko.js';
-const KEY = 'tabiya.v1';
+const KEY = 'tabiya.v1'; // the app's first name; never change it, or saved progress is lost
 const fresh = () => ({
   v: 1, name: 'You', look: 'you #f2a93b #ffffff', onboarded: false, start: 1000,
   ratings: {}, games: [], beaten: {}, live: null,
@@ -27,7 +28,7 @@ export const puzzleRating = () => (S.puzzles.rating ||= newRating(S.start));
 export const POOLS = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', classical: 'No clock', variants: 'Variants' };
 export const topPool = () => { const e = Object.entries(S.ratings).filter(([, r]) => r.n); return e.length ? e.sort((a, b) => b[1].n - a[1].n)[0][0] : 'rapid'; };
 export const exportData = () => JSON.stringify(S);
-export function importData(text) { const d = JSON.parse(text); if (d?.v !== 1 || !d.set || !Array.isArray(d.games)) throw new Error('That is not a Tabiya backup.'); localStorage.setItem(KEY, JSON.stringify(d)); disarm(); location.reload(); }
+export function importData(text) { const d = JSON.parse(text); if (d?.v !== 1 || !d.set || !Array.isArray(d.games)) throw new Error(`That is not a ${NAME} backup.`); localStorage.setItem(KEY, JSON.stringify(d)); disarm(); location.reload(); }
 export function wipe() { localStorage.removeItem(KEY); disarm(); location.hash = ''; location.reload(); }
 function disarm() { off = true; clearTimeout(t); }
 export function touchDay(d) { if (S.days.at(-1) !== d) { S.days.push(d); if (S.days.length > 500) S.days.shift(); save(); } }

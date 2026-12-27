@@ -1,4 +1,4 @@
-# Tabiya Chess
+# Chess Rivals
 
 A chess app that runs in any modern browser and installs to a phone's home screen. No accounts, no adverts, no server.
 
@@ -38,6 +38,8 @@ npm run test:ui      # plays the app in Chrome; needs the server running and int
 npm run build:engine # after changing engine/
 ```
 
+The app's name is set in `js/name.js`, `index.html`, `manifest.json` and `privacy.html`. Saved data, caches and invite codes keep an older internal name (`tabiya`) so that nobody loses progress when the name changes.
+
 There is no build step for the app itself. Raise `VERSION` in `sw.js` with every release, or phones keep the old files.
 
 | Folder | What it holds |
@@ -50,7 +52,7 @@ There is no build step for the app itself. Raise `VERSION` in `sw.js` with every
 
 ## App stores
 
-The app is a set of static files, so a wrapper such as Capacitor can package it for Android and iOS. Still needed: developer accounts, signing, store screenshots, a check that the name "Tabiya" is free to use, and the online server above.
+The app is a set of static files, so a wrapper such as Capacitor can package it for Android and iOS. Still needed: developer accounts, signing, store screenshots, a check that the name "Chess Rivals" is free to use, and the online server above.
 
 ## Credits
 

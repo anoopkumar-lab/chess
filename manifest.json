@@ -1,6 +1,6 @@
 {
-  "name": "Tabiya Chess",
-  "short_name": "Tabiya",
+  "name": "Chess Rivals",
+  "short_name": "Chess Rivals",
   "description": "Chess with 28 bots, a rival that learns, puzzles, lessons and friend games.",
   "id": "./",
   "start_url": "./",

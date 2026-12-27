@@ -1,4 +1,5 @@
 // App shell: loads the rules core, routes between screens and keeps the tab bar in step.
+import { NAME } from './name.js';
 import { loadEngine, Game } from './chess.js';
 import { Engine } from './engine.js';
 import { buildBook } from './openings.js';
@@ -10,7 +11,7 @@ import { puzzleHome, puzzleScreen, coordsScreen } from './puzzles.js';
 import { learnHome, lessonScreen, trainerHome, trainScreen } from './learn.js';
 import { reviewScreen, analysisScreen } from './review.js';
 
-const app = { version: '1.0', engine: new Engine(), core: null, go, theme };
+const app = { version: '1.0.1', engine: new Engine(), core: null, go, theme };
 const TABS = [['home', 'play', 'Play'], ['puzzles', 'puzzle', 'Puzzles'], ['learn', 'learn', 'Learn'], ['analysis', 'review', 'Analyse'], ['you', 'you', 'You']];
 const ROUTES = {
   home: [S.home, 'home'], bots: [S.bots, 'home'], echo: [S.echo, 'home'], friend: [S.friend, 'home'], join: [S.join, 'home'], game: [gameScreen], puzzles: [puzzleHome, 'puzzles'], puzzle: [puzzleScreen], coords: [coordsScreen],
@@ -33,8 +34,8 @@ $('nav').innerHTML = TABS.map(([r, i, l]) => `<button data-act="tab" data-r="${r
 try {
   const bytes = await fetch(new URL('./engine.wasm', import.meta.url)).then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); });
   app.core = await loadEngine(bytes, 0); buildBook(Game, app.core); addEventListener('hashchange', render); render(); $('#boot')?.remove(); if (!store.onboarded) S.welcome(app);
-} catch (e) { console.error(e); $('#boot').innerHTML = '<p>Tabiya could not start.</p><p>Check your connection and reload the page.</p>'; }
+} catch (e) { console.error(e); $('#boot').innerHTML = `<p>${NAME} could not start.</p><p>Check your connection and reload the page.</p>`; }
 addEventListener('unhandledrejection', (e) => console.error(e.reason));
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then((r) => r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('An update is ready. It applies next time you open Tabiya.'); }); })).catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then((r) => r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast(`An update is ready. It applies next time you open ${NAME}.`); }); })).catch(() => {});
 let lock; const awake = async () => { try { if (!document.hidden && document.body.classList.contains('focus')) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch { /* not supported */ } }; addEventListener('hashchange', awake); document.addEventListener('visibilitychange', awake);
 window.tabiya = app; void save;

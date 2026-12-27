@@ -190,7 +190,7 @@ export class Game {
   }
   pgn(tags = {}) {
     const names = { standard: '', chess960: 'Chess960', koth: 'King of the Hill', threecheck: 'Three-check' };
-    const t = { Event: 'Casual game', Site: 'Tabiya', Date: '????.??.??', Round: '-', White: 'White', Black: 'Black', Result: '*', ...tags };
+    const t = { Event: 'Casual game', Site: 'Chess Rivals', Date: '????.??.??', Round: '-', White: 'White', Black: 'Black', Result: '*', ...tags };
     if (names[this.variant]) t.Variant = names[this.variant];
     if (this.startFen !== START_FEN) { t.SetUp = '1'; t.FEN = this.startFen; }
     const [, side, , , , full] = this.startFen.split(' ');
