@@ -1,0 +1,57 @@
+# Tabiya Chess
+
+A chess app that runs in any modern browser and installs to a phone's home screen. No accounts, no adverts, no server.
+
+**Play:** https://anoopkumar-lab.github.io/chess/ (once GitHub Pages is on)
+
+## What is in it
+
+- **28 bots** from 200 (first game) to 3200, in seven camps, each with its own style and openings.
+- **Echo**, a rival that learns: it adjusts its strength, remembers which openings worked against you, and tries small style changes, keeping the ones that hold up.
+- **Glicko-2 ratings** for bullet, blitz, rapid, no clock, variants and puzzles.
+- **Two players** on one device, or an **online friend** through an invite link.
+- **Chess960, King of the Hill and Three-check**, and 12 clock settings.
+- **23,823 puzzles** in 25 difficulty levels and 61 themes: rated, daily, rush, survival, by theme, and your own mistakes.
+- **85 lessons** in 10 courses, and an opening trainer with 149 lines and spaced repetition.
+- Game review with accuracy and move grades, an analysis board, PGN and FEN import and export.
+- Works offline.
+
+## The engine
+
+Written for this app in AssemblyScript and compiled to `js/engine.wasm` (about 35 KB). It uses bitboards and an alpha-beta search, with evaluation weights tuned on its own self-play games. No third-party engine code is included.
+
+Bot ratings were measured against Stockfish at set strengths, 60 games per test. The levels tested from 1600 to 2800 landed within 65 points of their label, each with an error of about 90 points. Levels below 1200 were measured by playing the bots against each other and are estimates. These ratings come from computer games, so they may differ from chess.com ratings.
+
+## Online play
+
+Two devices connect directly with WebRTC. The free public PeerJS service introduces them, then moves go straight between them. Some mobile networks block direct links; try Wi-Fi if a game will not connect.
+
+Before an app store release, online play should move to a server of your own, for three reasons: matchmaking with strangers, ratings that cannot be edited on the device, and a relay for networks that block direct links.
+
+## Work on it
+
+```
+npm install
+npm run serve        # http://localhost:8123
+npm test             # rules, ratings and every lesson
+npm run test:ui      # plays the app in Chrome; needs the server running and internet for the online test
+npm run build:engine # after changing engine/
+```
+
+There is no build step for the app itself. Raise `VERSION` in `sw.js` with every release, or phones keep the old files.
+
+| Folder | What it holds |
+| --- | --- |
+| `engine/` | Engine source |
+| `js/` | App code; `js/lessons/` holds the lesson text |
+| `data/puzzles/` | Puzzles by level (`b4` to `b28`) and by theme (`t-...`) |
+| `tools/` | Engine tuning, bot calibration, puzzle and icon building |
+| `tests/` | Rules tests, and browser tests in `tests/ui/` |
+
+## App stores
+
+The app is a set of static files, so a wrapper such as Capacitor can package it for Android and iOS. Still needed: developer accounts, signing, store screenshots, a check that the name "Tabiya" is free to use, and the online server above.
+
+## Credits
+
+Puzzles: Lichess puzzle database (CC0). Fonts: Bricolage Grotesque and Instrument Sans (SIL Open Font Licence). Connections: PeerJS (MIT). Pieces, portraits, lessons, sounds and engine are original to this app.

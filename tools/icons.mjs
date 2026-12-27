@@ -1,0 +1,7 @@
+// Draws the app icons: a knight standing on a dusk board corner. Usage: node tools/icons.mjs
+import { chromium } from 'playwright-core';
+const src = (await import('node:fs')).readFileSync('js/pieces.js', 'utf8'), n = /n: `([^`]+)`/.exec(src)[1];
+const svg = (s, inset) => `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 100 100"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#33244c"/><stop offset=".62" stop-color="#7c4c78"/><stop offset="1" stop-color="#e0875a"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><g fill="#1b1421" opacity=".5"><path d="M0 72h100v28H0z"/></g><g fill="#f2a93b" opacity=".9">${[0, 1, 2, 3].map((i) => `<path d="M${i * 25 + (0)} ${72}h12.5v14H${i * 25}zM${i * 25 + 12.5} 86h12.5v14H${i * 25 + 12.5}z"/>`).join('')}</g><g transform="translate(50 48) scale(${inset}) translate(-23 -23)" fill="#fdf6ea" stroke="#1b1421" stroke-width="1.600" stroke-linejoin="round" stroke-linecap="round"><style>.d{fill:none}.e{fill:#1b1421;stroke:none}</style>${n}</g></svg>`;
+const b = await chromium.launch({ channel: 'chrome' });
+for (const [f, s, k] of [['icon-192.png', 192, 2.35], ['icon-512.png', 512, 2.35], ['icon-maskable.png', 512, 1.8]]) { const p = await b.newPage({ viewport: { width: s, height: s } }); await p.setContent(`<body style="margin:0">${svg(s, k)}`); await p.screenshot({ path: f }); }
+await b.close();

@@ -1,0 +1,4 @@
+// Small static server for local testing: node tools/serve.mjs [port]
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('..', import.meta.url)), T = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', wasm: 'application/wasm', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2' };
+http.createServer((q, s) => { let p = path.normalize(path.join(root, decodeURIComponent(q.url.split('?')[0]))); if (!p.startsWith(path.normalize(root))) return s.writeHead(403).end(); if (p.endsWith(path.sep)) p += 'index.html'; fs.readFile(p, (e, d) => e ? s.writeHead(404).end() : s.writeHead(200, { 'content-type': T[p.split('.').pop()] || 'text/plain', 'cache-control': 'no-store' }).end(d)); }).listen(+process.argv[2] || 8123, '127.0.0.1', () => console.log('http://localhost:' + (+process.argv[2] || 8123)));
