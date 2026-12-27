@@ -1,6 +1,6 @@
 // Offline support. The app shell is saved on install; puzzle files are saved the first time they are used.
 // Raise VERSION with every release so that phones pick up the new files.
-const VERSION = '1.0.1', SHELL = 'tabiya-shell-' + VERSION, DATA = 'tabiya-puzzles-1';
+const VERSION = '1.0.2', SHELL = 'tabiya-shell-' + VERSION, DATA = 'tabiya-puzzles-1';
 const FILES = ['./', 'index.html', 'manifest.json', 'privacy.html', 'icon-192.png', 'icon-512.png', 'css/app.css', 'css/display.woff2', 'css/text.woff2', 'js/engine.wasm', 'data/puzzles/index.json',
   ...['badges', 'board', 'bots', 'brain', 'chess', 'echo', 'engine', 'game', 'glicko', 'learn', 'main', 'name', 'online', 'openings', 'peerjs.min', 'pieces', 'puzzles', 'review', 'screens', 'sound', 'store', 'ui', 'worker', 'lessons/basics', 'lessons/middle', 'lessons/advanced', 'lessons/index'].map((f) => `js/${f}.js`)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));

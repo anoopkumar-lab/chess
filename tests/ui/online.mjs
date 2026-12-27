@@ -2,7 +2,7 @@
 import { open, ok, run, BASE } from './lib.mjs';
 await run('online', async () => {
   const [A, B] = await Promise.all([open({ state: { ...BASE, name: 'Host' } }), open({ state: { ...BASE, name: 'Guest', start: 1300 } })]);
-  await A.go('friend'); await A.p.click('button:has-text("White")'); await A.p.click('button:has-text("3+2")'); await A.p.click('button:has-text("Rated")'); await A.p.click('button:has-text("Create invite")'); await A.p.waitForTimeout(2500); await A.shot('invite');
+  await A.go('friend'); await A.shot('friend'); await A.p.click('.opts summary'); await A.p.click('button:has-text("White")'); await A.p.click('button:has-text("3+2")'); await A.p.click('button:has-text("Rated")'); await A.p.click('button:has-text("Create invite")'); await A.p.waitForTimeout(2500); await A.shot('invite');
   const code = /\b[A-Z2-9]{6}\b/.exec(await A.text('.sheet, main'))?.[0] || /join\/([A-Z0-9]{6})/.exec(await A.p.content())?.[1]; ok(code, 'invite code shown', await A.text('.sheet, main')); await B.go('join/' + code); await B.shot('join'); await B.p.click('button:has-text("Join the game")');
   await Promise.all([A, B].map((X) => X.p.waitForFunction(() => location.hash === '#game', null, { timeout: 25000 }))); await A.p.waitForTimeout(700); ok(/Guest/.test(await A.text('#top')) && /Host/.test(await B.text('#top')), 'both see each other by name'); const n = (X) => X.p.locator('.mv').count();
   const both = async (X, Y, m, k) => { await X.move(m); await Y.p.waitForFunction((k) => document.querySelectorAll('.mv').length === k, k, { timeout: 8000 }); };
