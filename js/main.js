@@ -11,7 +11,7 @@ import { puzzleHome, puzzleScreen, coordsScreen } from './puzzles.js';
 import { learnHome, lessonScreen, trainerHome, trainScreen } from './learn.js';
 import { reviewScreen, analysisScreen } from './review.js';
 
-const app = { version: '1.0.2', engine: new Engine(), core: null, go, theme };
+const app = { version: '1.0.3', engine: new Engine(), core: null, go, theme };
 const TABS = [['home', 'play', 'Play'], ['puzzles', 'puzzle', 'Puzzles'], ['learn', 'learn', 'Learn'], ['analysis', 'review', 'Analyse'], ['you', 'you', 'You']];
 const ROUTES = {
   home: [S.home, 'home'], bots: [S.bots, 'home'], echo: [S.echo, 'home'], friend: [S.friend, 'home'], join: [S.join, 'home'], game: [gameScreen], puzzles: [puzzleHome, 'puzzles'], puzzle: [puzzleScreen], coords: [coordsScreen],
@@ -28,7 +28,7 @@ function render() {
   leave = R[0](app, root, rest.join('/')) || null; main.scrollTop = R[1] === name ? scroll[route] || 0 : 0;
 }
 const dark = matchMedia('(prefers-color-scheme: dark)');
-function theme() { const d = store.set.theme === 'dark' || (store.set.theme === 'auto' && dark.matches); document.documentElement.dataset.theme = d ? 'dark' : 'light'; $('meta[name=theme-color]').content = d ? '#1b1421' : '#f4eff6'; }
+function theme() { const d = store.set.theme === 'dark' || (store.set.theme === 'auto' && dark.matches); document.documentElement.dataset.theme = d ? 'dark' : 'light'; document.documentElement.dataset.board = store.set.board; $('meta[name=theme-color]').content = d ? '#1b1421' : '#f4eff6'; }
 dark.addEventListener('change', theme); theme();
 $('nav').innerHTML = TABS.map(([r, i, l]) => `<button data-act="tab" data-r="${r}">${icon(i, 24)}<span>${l}</span></button>`).join(''); acts($('nav'), { tab: (d) => go(d.r, true) });
 try {

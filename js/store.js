@@ -8,12 +8,12 @@ const fresh = () => ({
   puzzles: { rating: null, seen: [], solved: 0, tried: 0, streak: 0, bestStreak: 0, daily: {}, rush: {}, mistakes: [], level: 0 },
   lessons: {}, lines: {}, coords: 0, badges: {}, days: [],
   echo: { gen: 1, offset: 0, games: 0, won: 0, lost: 0, drawn: 0, book: {}, genes: { attack: 100, mobility: 100 }, trial: null, log: [] },
-  set: { theme: 'auto', board: 'dusk', pieces: 'carved', sound: true, volume: 0.7, haptics: true, coords: true, dots: true, autoQueen: false, premove: true, anim: 180, confirm: false, lowTime: true },
+  set: { theme: 'auto', board: 'green', boardV: 2, pieces: 'carved', sound: true, volume: 0.7, haptics: true, coords: true, dots: true, autoQueen: false, premove: true, anim: 180, confirm: false, lowTime: true },
 });
 let S = fresh();
 try {
   const raw = JSON.parse(localStorage.getItem(KEY));
-  if (raw?.v === 1) { const f = fresh(); S = { ...f, ...raw, puzzles: { ...f.puzzles, ...raw.puzzles }, echo: { ...f.echo, ...raw.echo }, set: { ...f.set, ...raw.set } }; }
+  if (raw?.v === 1) { const f = fresh(); S = { ...f, ...raw, puzzles: { ...f.puzzles, ...raw.puzzles }, echo: { ...f.echo, ...raw.echo }, set: { ...f.set, ...raw.set } }; if (!raw.set?.boardV) { if (S.set.board === 'dusk') S.set.board = 'green'; S.set.boardV = 2; } } // the standard board was purple before 1.0.3
 } catch { /* unreadable storage: start clean */ }
 export const store = S;
 let t, off = false;
