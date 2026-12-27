@@ -1,6 +1,7 @@
 // Everything the app remembers, in one versioned record on this device.
 import { NAME } from './name.js';
 import { newRating } from './glicko.js';
+import { renameOld } from './bots.js';
 const KEY = 'tabiya.v1'; // the app's first name; never change it, or saved progress is lost
 const fresh = () => ({
   v: 1, name: 'You', look: 'you #f2a93b #ffffff', onboarded: false, start: 1000,
@@ -13,7 +14,7 @@ const fresh = () => ({
 let S = fresh();
 try {
   const raw = JSON.parse(localStorage.getItem(KEY));
-  if (raw?.v === 1) { const f = fresh(); S = { ...f, ...raw, puzzles: { ...f.puzzles, ...raw.puzzles }, echo: { ...f.echo, ...raw.echo }, set: { ...f.set, ...raw.set } }; if (!raw.set?.boardV) { if (S.set.board === 'dusk') S.set.board = 'green'; S.set.boardV = 2; } } // the standard board was purple before 1.0.3
+  if (raw?.v === 1) { const f = fresh(); S = { ...f, ...raw, puzzles: { ...f.puzzles, ...raw.puzzles }, echo: { ...f.echo, ...raw.echo }, set: { ...f.set, ...raw.set } }; if (!raw.set?.boardV) { if (S.set.board === 'dusk') S.set.board = 'green'; S.set.boardV = 2; } for (const g of [...S.games, S.live]) if (g?.mode === 'bot') g.opp = renameOld(g.opp); } // the standard board was purple before 1.0.3
 } catch { /* unreadable storage: start clean */ }
 export const store = S;
 let t, off = false;

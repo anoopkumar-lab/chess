@@ -6,7 +6,7 @@ A chess app that runs in any modern browser and installs to a phone's home scree
 
 ## What is in it
 
-- **28 bots** from 200 (first game) to 3200, in seven camps, each with its own style and openings.
+- **28 bots** from 200 (first game) to 3200, in seven camps, each an invented person with a face, a style and favourite openings.
 - **Echo**, a rival that learns: it adjusts its strength, remembers which openings worked against you, and tries small style changes, keeping the ones that hold up.
 - **Glicko-2 ratings** for bullet, blitz, rapid, no clock, variants and puzzles.
 - **Two players** on one device, or an **online friend** through an invite link.
