@@ -13,6 +13,7 @@ const prog = (id) => (store.lessons[id] ||= { step: 0, done: 0 });
 const isDone = (id) => !!store.lessons[id]?.done;
 
 export function learnHome(app, root) {
+  app.lessonBack = null;
   const n = COURSES.reduce((a, c) => a + c.lessons.filter((l) => isDone(l.id)).length, 0); let cont = null;
   for (const c of COURSES) for (const l of c.lessons) if (store.lessons[l.id]?.step > 0 && !isDone(l.id)) cont ||= l;
   if (!cont) for (const c of COURSES) { const l = c.lessons.find((x) => !isDone(x.id)); if (l && (store.start < 700 || !['first-steps'].includes(c.id))) { cont = l; break; } }
@@ -70,7 +71,7 @@ export function lessonScreen(app, root, id) {
     if (!last()) { k++; return open(); } if (!pr.done) { pr.done = Date.now(); } pr.step = 0; touchDay(day()); save(); award(app); play('win'); solver?.stop(); waiting = false; $('#pg', root).innerHTML = lesson.steps.map(() => '<i class="d"></i>').join('');
     say(`<h2>Lesson complete</h2><p>${course.lessons.filter((l) => isDone(l.id)).length} of ${course.lessons.length} in ${esc(course.name)}.</p>`, 'ok'); tools((lesson.trainer ? btn('train', 'Drill these lines', false) : btn('back', 'All lessons', false)) + (nxt ? btn('nextl', esc(nxt.name)) : btn('back', 'Done')));
   }
-  acts(root, { back: () => app.go('learn'), flip: () => { board.flip(); }, go: advance, retry: open, pnext: () => pnext(), phint: () => solver.hint(), nextl: () => app.go('lesson/' + nxt.id), train: () => { app.trainQ = lesson.trainer; app.go('trainer'); },
+  acts(root, { back: () => app.go(app.lessonBack || 'learn'), flip: () => { board.flip(); }, go: advance, retry: open, pnext: () => pnext(), phint: () => solver.hint(), nextl: () => app.go('lesson/' + nxt.id), train: () => { app.trainQ = lesson.trainer; app.go('trainer'); },
     skip() { clearTimeout(t); rebuild(k); for (const m of st().moves.split(' ')) g.move(m); draw({ quick: true }); ready(st()); },
     hint() { const v = g.find(st().play); board.setArrows(tries++ ? [{ from: v.from, to: v.to, kind: 'best' }] : [{ from: v.from, to: v.from, kind: 'best' }]); },
     opt(d, b) { const s = st(), i = +d.i; if (i === s.a) { b.classList.add('right'); play('good'); say(`<p><b>${esc(s.quiz)}</b></p><p>${esc(s.why)}</p>`, 'ok'); tools(btn('go', last() ? 'Finish' : 'Next')); } else { b.classList.add('wrong'); b.disabled = true; play('bad'); } },

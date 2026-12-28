@@ -7,7 +7,7 @@ const fresh = () => ({
   v: 1, name: 'You', look: 'you #f2a93b #ffffff', onboarded: false, start: 1000,
   ratings: {}, games: [], beaten: {}, live: null,
   puzzles: { rating: null, seen: [], solved: 0, tried: 0, streak: 0, bestStreak: 0, daily: {}, rush: {}, mistakes: [], level: 0 },
-  lessons: {}, lines: {}, coords: 0, badges: {}, days: [],
+  path: { lv: {}, tests: {}, run: null }, lessons: {}, lines: {}, coords: 0, badges: {}, days: [],
   echo: { gen: 1, offset: 0, games: 0, won: 0, lost: 0, drawn: 0, book: {}, genes: { attack: 100, mobility: 100 }, trial: null, log: [] },
   set: { theme: 'auto', board: 'green', boardV: 2, pieces: 'carved', sound: true, volume: 0.7, haptics: true, coords: true, dots: true, autoQueen: false, premove: true, anim: 180, confirm: false, lowTime: true },
 });

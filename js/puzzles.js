@@ -6,6 +6,7 @@ import { applyGame } from './glicko.js';
 import { play, moveSound, buzz } from './sound.js';
 import { $, acts, icon, esc, sheet, toast, day, mmss, seg, setSeg } from './ui.js';
 import { award } from './badges.js';
+import { pathCard } from './path.js';
 
 const files = new Map();
 const json = (n) => { if (!files.has(n)) files.set(n, fetch(new URL(`../data/puzzles/${n}.json`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('missing'); return r.json(); }).catch((e) => { files.delete(n); throw e; })); return files.get(n); };
@@ -31,12 +32,13 @@ export async function practiceSet(theme, n = 5) { const list = (await json('t-' 
 export function puzzleHome(app, root) {
   const p = store.puzzles, r = puzzleRating(), done = p.daily[day()], open = p.mistakes.length;
   root.innerHTML = `<div class="page"><header class="head"><h1>Puzzles</h1><div class="stat-r"><span class="num big">${Math.round(r.r)}</span><small>puzzle rating</small></div></header>
+    ${pathCard()}
     <button class="hero-card" data-act="rated"><span><b>Solve puzzles</b><small>Matched to your rating. ${p.solved.toLocaleString()} solved so far.</small></span>${icon('puzzle', 34)}</button>
     <div class="field"><span>Difficulty</span>${seg('level', [[-200, 'Easier'], [0, 'Matched'], [200, 'Harder']], p.level)}</div>
     <div class="grid2"><button class="card" data-act="daily">${icon('sun')}<b>Daily puzzle</b><small>${done ? (done === 1 ? 'Solved today' : 'Tried today') : 'New today'}</small></button><button class="card" data-act="fix">${icon('target')}<b>Your mistakes</b><small>${open ? `${open} to fix` : 'Review a game to collect them'}</small></button>
     <button class="card" data-act="rush" data-m="3">${icon('fire')}<b>Rush, 3 min</b><small>Best ${p.rush[3] || 0}</small></button><button class="card" data-act="rush" data-m="5">${icon('fire')}<b>Rush, 5 min</b><small>Best ${p.rush[5] || 0}</small></button><button class="card" data-act="rush" data-m="0">${icon('infinite')}<b>Survival</b><small>Best ${p.rush[0] || 0}</small></button><button class="card" data-act="coords">${icon('eye')}<b>Coordinates</b><small>Best ${store.coords || 0} in 30 s</small></button></div>
     <h2>By theme</h2>${Object.entries(GROUPS).map(([g, t]) => `<h3>${g}</h3><div class="chips">${t.map((x) => `<button class="chip" data-act="theme" data-t="${x}">${esc(themeName(x))}</button>`).join('')}</div>`).join('')}<p class="fine">Puzzles come from the Lichess puzzle database (public domain). Their ratings come from real attempts.</p></div>`;
-  acts(root, { rated: () => app.go('puzzle/rated'), daily: () => app.go('puzzle/daily'), rush: (d) => app.go('puzzle/rush-' + d.m), theme: (d) => app.go('puzzle/t-' + d.t), fix: () => open ? app.go('puzzle/fix') : toast('Review one of your games first'), coords: () => app.go('coords'), seg(d, t) { setSeg(t); p.level = +d.v; save(); } });
+  acts(root, { path: () => app.go('path'), rated: () => app.go('puzzle/rated'), daily: () => app.go('puzzle/daily'), rush: (d) => app.go('puzzle/rush-' + d.m), theme: (d) => app.go('puzzle/t-' + d.t), fix: () => open ? app.go('puzzle/fix') : toast('Review one of your games first'), coords: () => app.go('coords'), seg(d, t) { setSeg(t); p.level = +d.v; save(); } });
 }
 
 /**
