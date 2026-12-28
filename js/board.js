@@ -1,5 +1,5 @@
 // The board: tap or drag to move, premoves, arrows, highlights, keyboard control.
-import { pieceUrl } from './pieces.js';
+import { drawBoard, drawPiece, pieceImg } from './paint.js';
 import { store } from './store.js';
 import { el, $ } from './ui.js';
 import { sqName, sqIndex } from './chess.js';
@@ -10,14 +10,16 @@ export class Board {
   /** opts: legal() -> move views, onMove(from, to, promo), side() -> 'w'|'b'|'both'|null, premove -> bool, onTap(square) */
   constructor(host, opts = {}) {
     this.o = opts; this.flipped = !!opts.flipped; this.pos = new Array(64).fill(''); this.men = new Map(); this.sel = -1; this.pre = null; this.cur = -1; this.arrows = [];
-    this.el = el('<div class="board" tabindex="0" role="application" aria-label="Chess board. Use arrow keys to move the cursor and Enter to pick up or drop a piece."><div class="sqs"></div><div class="men"></div><svg class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="coords" aria-hidden="true"></div><div class="sr" aria-live="polite"></div></div>');
+    this.el = el('<div class="board" tabindex="0" role="application" aria-label="Chess board. Use arrow keys to move the cursor and Enter to pick up or drop a piece."><canvas class="bg" aria-hidden="true"></canvas><div class="sqs"></div><div class="men"></div><svg class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="sr" aria-live="polite"></div></div>');
     host.append(this.el); this.sqs = $('.sqs', this.el); this.menEl = $('.men', this.el);
-    this.look(); this.bind(); this.coords();
+    this.bg = $('.bg', this.el); this.px = 0; this.bind(); this.fit(); new ResizeObserver(() => this.fit()).observe(this.el); document.fonts?.ready.then(() => this.tint());
   }
-  look() { this.el.dataset.board = store.set.board; this.set0 = store.set.pieces; }
+  /** Match the canvases to the board's real pixels so edges stay sharp. */
+  fit() { const n = Math.min(2400, Math.round((this.el.clientWidth || 360) * (devicePixelRatio || 1))); if (n === this.px) return; this.px = n; this.bg.width = this.bg.height = n; this.tint(); for (const m of this.men.values()) drawPiece(m, m.dataset.id.slice(0, 2), m.dataset.id.slice(2), Math.ceil(n / 8)); }
+  tint() { drawBoard(this.bg.getContext('2d'), this.px, this.cls || {}, { board: store.set.board, flip: this.flipped, coords: store.set.coords && !this.o.bare }); }
   xy(s) { const f = s & 7, r = s >> 3; return this.flipped ? [7 - f, r] : [f, 7 - r]; }
   at(e) { const b = this.el.getBoundingClientRect(), x = Math.floor(((e.clientX - b.left) / b.width) * 8), y = Math.floor(((e.clientY - b.top) / b.height) * 8); if (x < 0 || y < 0 || x > 7 || y > 7) return -1; return this.flipped ? y * 8 + 7 - x : (7 - y) * 8 + x; }
-  coords() { const c = $('.coords', this.el); c.innerHTML = ''; if (!store.set.coords) return; for (let i = 0; i < 8; i++) { const f = this.flipped ? 7 - i : i, r = this.flipped ? i + 1 : 8 - i; c.insertAdjacentHTML('beforeend', `<i class="f ${i % 2 ? 'on-l' : 'on-d'}" style="left:${i * 12.5}%">${'abcdefgh'[f]}</i><i class="r ${i % 2 ? 'on-d' : 'on-l'}" style="top:${i * 12.5}%">${r}</i>`); } }
+  coords() { this.tint(); }
   flip(v = !this.flipped) { this.flipped = v; this.coords(); this.place(false); this.paint(); }
 
   /** Show a position. info: {last:[from,to], check:square, marks:{square:class}, quick} */
@@ -41,8 +43,8 @@ export class Board {
     for (const [s, m] of next) this.dress(m, pos[s]);
     this.place(anim); if (!info.keep) this.sel = -1; this.paint();
   }
-  man() { const m = el('<div class="man"></div>'); this.menEl.append(m); return m; }
-  dress(m, c) { const id = pid(c) + store.set.pieces; if (m.dataset.id !== id) { m.dataset.id = id; m.style.backgroundImage = `url("${pieceUrl(pid(c), store.set.pieces)}")`; } }
+  man() { const m = el('<canvas class="man"></canvas>'); this.menEl.append(m); return m; }
+  dress(m, c) { const id = pid(c) + store.set.pieces; if (m.dataset.id !== id) { m.dataset.id = id; drawPiece(m, pid(c), store.set.pieces, Math.ceil(this.px / 8)); } }
   place(anim) { this.el.style.setProperty('--ms', anim ? store.set.anim + 'ms' : '0ms'); for (const [s, m] of this.men) { if (this.drag?.m === m) continue; const [x, y] = this.xy(s); m.style.transform = `translate(${x * 100}%,${y * 100}%)`; } }
 
   paint() {
@@ -53,7 +55,7 @@ export class Board {
     if (this.sel >= 0) { add(this.sel, 'sel'); if (store.set.dots && !this.o.free) for (const v of this.targets(this.sel)) { add(v.to, this.pos[v.to] || v.ep ? 'take' : 'dot'); if (v.castle && v.rook >= 0 && v.rook !== v.to) add(v.rook, 'take'); } }
     if (this.pre) { add(this.pre.from, 'pre'); add(this.pre.to, 'pre'); }
     if (this.cur >= 0 && this.kb) add(this.cur, 'cursor');
-    this.sqs.innerHTML = Object.entries(cls).map(([s, c]) => { const [x, y] = this.xy(+s); return `<div class="sq${c}" style="transform:translate(${x * 100}%,${y * 100}%)"></div>`; }).join('');
+    this.cls = cls; this.tint(); this.sqs.innerHTML = Object.entries(cls).map(([s, c]) => { const [x, y] = this.xy(+s); return `<div class="sq${c}" style="transform:translate(${x * 100}%,${y * 100}%)"></div>`; }).join('');
     this.drawArrows();
   }
   /** arrows: [{from, to, kind}] kind: '' | 'best' | 'bad' */
@@ -117,7 +119,7 @@ export class Board {
   askPromo(to) {
     return new Promise((ok) => {
       const [x, y] = this.xy(to), w = to > 55 ? 'w' : 'b', up = y > 3; $('.promo', this.el)?.remove();
-      const p = el(`<div class="promo" style="left:${x * 12.5}%;${up ? 'bottom' : 'top'}:0;flex-direction:column${up ? '-reverse' : ''}">${['q', 'n', 'r', 'b'].map((t) => `<button data-p="${t}" aria-label="Promote to ${NAMES[t]}" style="background-image:url('${pieceUrl(w + t, store.set.pieces)}')"></button>`).join('')}</div>`);
+      const p = el(`<div class="promo" style="left:${x * 12.5}%;${up ? 'bottom' : 'top'}:0;flex-direction:column${up ? '-reverse' : ''}">${['q', 'n', 'r', 'b'].map((t) => `<button data-p="${t}" aria-label="Promote to ${NAMES[t]}" style="background-image:url('${pieceImg(w + t, store.set.pieces)}')"></button>`).join('')}</div>`);
       const done = (v) => { p.remove(); removeEventListener('pointerdown', off, true); ok(v); }, off = (e) => { if (!p.contains(e.target)) { e.stopPropagation(); done(''); } };
       p.addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) done(b.dataset.p); }); setTimeout(() => addEventListener('pointerdown', off, true)); this.el.append(p); p.firstChild.focus();
     });

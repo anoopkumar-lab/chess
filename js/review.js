@@ -6,7 +6,7 @@ import { nameOf, inBook, bookMoves } from './openings.js';
 import { moveSound, play } from './sound.js';
 import { $, acts, icon, esc, sheet, toast, copy } from './ui.js';
 import { award } from './badges.js';
-import { pieceUrl } from './pieces.js';
+import { pieceImg } from './paint.js';
 
 export const winPct = (cp) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp)))) - 1);
 const moveAcc = (drop) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
@@ -107,7 +107,7 @@ export function analysisScreen(app, root) {
   function editor() {
     if (edit) return endEdit(); tok++; app.engine.cancel(); edit = { pos: fenPos(g.fens[ply]), pick: 'P', turn: g.fens[ply].split(' ')[1] }; mk((s) => { edit.pos[s] = edit.pos[s] === edit.pick ? '' : edit.pick; board.set(edit.pos, { quick: true }); }); board.set(edit.pos, { quick: true }); pal(); $('#ln', root).innerHTML = '<span class="dim">Pick a piece, then tap squares</span>';
   }
-  const pal = () => { $('#pal', root).innerHTML = `<div class="pal">${[...'KQRBNP', ...'kqrbnp'].map((c) => `<button data-act="pick" data-c="${c}" class="${edit.pick === c ? 'on' : ''}" aria-label="${c}" style="background-image:url('${pieceUrl((c < 'a' ? 'w' : 'b') + c.toLowerCase(), store.set.pieces)}')"></button>`).join('')}<button data-act="pick" data-c="" class="${edit.pick === '' ? 'on' : ''}" aria-label="Erase">${icon('trash')}</button></div><div class="row"><button class="btn" data-act="turn">${edit.turn === 'w' ? 'White' : 'Black'} moves</button><button class="btn" data-act="clr">Clear</button><button class="btn" data-act="std">Start</button><button class="btn primary" data-act="edit">Done</button></div>`; };
+  const pal = () => { $('#pal', root).innerHTML = `<div class="pal">${[...'KQRBNP', ...'kqrbnp'].map((c) => `<button data-act="pick" data-c="${c}" class="${edit.pick === c ? 'on' : ''}" aria-label="${c}" style="background-image:url('${pieceImg((c < 'a' ? 'w' : 'b') + c.toLowerCase(), store.set.pieces)}')"></button>`).join('')}<button data-act="pick" data-c="" class="${edit.pick === '' ? 'on' : ''}" aria-label="Erase">${icon('trash')}</button></div><div class="row"><button class="btn" data-act="turn">${edit.turn === 'w' ? 'White' : 'Black'} moves</button><button class="btn" data-act="clr">Clear</button><button class="btn" data-act="std">Start</button><button class="btn primary" data-act="edit">Done</button></div>`; };
   function endEdit() {
     let f = ''; for (let r = 7; r >= 0; r--) { let e = 0; for (let c = 0; c < 8; c++) { const x = edit.pos[r * 8 + c]; if (!x) e++; else { if (e) f += e; e = 0; f += x; } } if (e) f += e; if (r) f += '/'; }
     const P = edit.pos, cr = (P[4] === 'K' ? (P[7] === 'R' ? 'K' : '') + (P[0] === 'R' ? 'Q' : '') : '') + (P[60] === 'k' ? (P[63] === 'r' ? 'k' : '') + (P[56] === 'r' ? 'q' : '') : ''); const fen = `${f} ${edit.turn} ${cr || '-'} - 0 1`;

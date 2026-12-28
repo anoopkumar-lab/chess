@@ -7,11 +7,12 @@ import { store, save } from './store.js';
 import { $, acts, icon, toast } from './ui.js';
 import * as S from './screens.js';
 import { gameScreen, liveGame, resume } from './game.js';
+import { loadPieces, forcedDark } from './paint.js';
 import { puzzleHome, puzzleScreen, coordsScreen } from './puzzles.js';
 import { learnHome, lessonScreen, trainerHome, trainScreen } from './learn.js';
 import { reviewScreen, analysisScreen } from './review.js';
 
-const app = { version: '1.1.0', engine: new Engine(), core: null, go, theme };
+const app = { version: '1.1.1', engine: new Engine(), core: null, go, theme };
 const TABS = [['home', 'play', 'Play'], ['puzzles', 'puzzle', 'Puzzles'], ['learn', 'learn', 'Learn'], ['analysis', 'review', 'Analyse'], ['you', 'you', 'You']];
 const ROUTES = {
   home: [S.home, 'home'], bots: [S.bots, 'home'], echo: [S.echo, 'home'], friend: [S.friend, 'home'], join: [S.join, 'home'], game: [gameScreen], puzzles: [puzzleHome, 'puzzles'], puzzle: [puzzleScreen], coords: [coordsScreen],
@@ -28,12 +29,13 @@ function render() {
   leave = R[0](app, root, rest.join('/')) || null; main.scrollTop = R[1] === name ? scroll[route] || 0 : 0;
 }
 const dark = matchMedia('(prefers-color-scheme: dark)');
-function theme() { const d = store.set.theme === 'dark' || (store.set.theme === 'auto' && dark.matches); document.documentElement.dataset.theme = d ? 'dark' : 'light'; document.documentElement.dataset.board = store.set.board; $('meta[name=theme-color]').content = d ? '#1b1421' : '#f4eff6'; }
+const forced = forcedDark(); // a browser that darkens pages itself gets our own dark theme, which needs no darkening
+function theme() { const d = store.set.theme === 'dark' || (store.set.theme === 'auto' && (dark.matches || forced)); $('meta[name=color-scheme]').content = d ? 'only dark' : 'only light'; document.documentElement.dataset.theme = d ? 'dark' : 'light'; $('meta[name=theme-color]').content = d ? '#1b1421' : '#f4eff6'; }
 dark.addEventListener('change', theme); theme();
 $('nav').innerHTML = TABS.map(([r, i, l]) => `<button data-act="tab" data-r="${r}">${icon(i, 24)}<span>${l}</span></button>`).join(''); acts($('nav'), { tab: (d) => go(d.r, true) });
 try {
   const bytes = await fetch(new URL('./engine.wasm', import.meta.url)).then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); });
-  app.core = await loadEngine(bytes, 0); buildBook(Game, app.core); addEventListener('hashchange', render); render(); $('#boot')?.remove(); if (!store.onboarded) S.welcome(app);
+  [app.core] = await Promise.all([loadEngine(bytes, 0), loadPieces()]); buildBook(Game, app.core); addEventListener('hashchange', render); render(); $('#boot')?.remove(); if (!store.onboarded) S.welcome(app);
 } catch (e) { console.error(e); $('#boot').innerHTML = `<p>${NAME} could not start.</p><p>Check your connection and reload the page.</p>`; }
 addEventListener('unhandledrejection', (e) => console.error(e.reason));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then((r) => r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast(`An update is ready. It applies next time you open ${NAME}.`); }); })).catch(() => {});
