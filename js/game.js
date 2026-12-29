@@ -53,7 +53,8 @@ export function gameScreen(app, root) {
   root.innerHTML = `<div class="play-wrap game"><header class="bar"><button class="icon-btn" data-act="back" aria-label="Back">${icon('back')}</button><div class="bar-t"><b>${esc(title())}</b><small id="opening"></small></div><button class="icon-btn" data-act="flip" aria-label="Turn the board">${icon('flip')}</button></header>
     <div class="board-col"><div class="who" id="top"></div><div id="bd"></div><div class="who" id="bot"></div></div>
     <aside class="side"><div class="moves" id="mv" aria-label="Moves"></div><div class="stepper"><button class="icon-btn" data-act="first" aria-label="First move">${icon('first')}</button><button class="icon-btn" data-act="prev" aria-label="Previous move">${icon('back')}</button><button class="icon-btn" data-act="next" aria-label="Next move">${icon('next')}</button><button class="icon-btn" data-act="last" aria-label="Latest move">${icon('last')}</button></div><div class="tools" id="tools"></div></aside></div>`;
-  function title() { return g.mode === 'drill' ? (g.drill.goal === 'win' ? 'Win this position' : 'Hold the draw') : [g.tc ? g.tc.name : 'No clock', VNAME[g.variant], g.mode === 'local' ? '' : g.rated ? 'Rated' : 'Casual'].filter(Boolean).join(' · '); }
+  function pace() { return g.days ? `${g.days} day${g.days > 1 ? 's' : ''} a move` : g.tc ? g.tc.name : 'No clock'; }
+  function title() { return g.mode === 'drill' ? (g.drill.goal === 'win' ? 'Win this position' : 'Hold the draw') : [pace(), VNAME[g.variant], g.mode === 'local' ? '' : g.rated ? 'Rated' : 'Casual'].filter(Boolean).join(' · '); }
   const canMove = () => !g.result && view === g.game.ply && (solo || g.game.turn === me) && !(g.mode === 'online' && !g.ready);
   const board = new Board($('#bd', root), {
     flipped, legal: () => (canMove() ? g.game.legal() : []), side: () => (g.result || view !== g.game.ply ? null : solo ? g.game.turn : me),
@@ -83,11 +84,12 @@ export function gameScreen(app, root) {
   function tools() {
     const b = (a, i, l, dis) => `<button class="tool" data-act="${a}" ${dis ? 'disabled' : ''}>${icon(i)}<span>${l}</span></button>`;
     $('#tools', root).innerHTML = g.result ? b('review', 'review', 'Review') + b('again', 'undo', g.mode === 'drill' ? 'Retry' : 'Rematch') + b('home', 'play', 'New game')
-      : g.mode === 'online' ? b('resign', 'flag', 'Resign') + b('draw', 'draw', 'Draw', g.offered) + b('emote', 'smile', 'React')
+      : g.mode === 'online' ? (g.cloud && g.game.ply < 2 ? b('abort', 'close', 'Cancel') : b('resign', 'flag', 'Resign')) + b('draw', 'draw', 'Draw', g.offered || (g.cloud && g.game.ply < 2)) + b('emote', 'smile', 'React')
         : solo ? b('takeback', 'undo', 'Undo', !g.game.ply) + b('draw', 'draw', 'Draw') + b('resign', 'flag', 'Resign')
           : (g.rated ? '' : b('takeback', 'undo', 'Undo', g.game.ply < 1) + b('hint', 'hint', 'Hint', !canMove())) + (g.mode === 'drill' ? '' : b('draw', 'draw', 'Draw', g.game.ply < 2)) + b('resign', 'flag', g.mode === 'drill' ? 'Give up' : 'Resign');
   }
   function clocks() {
+    if (g.due && !g.result && g.game.turn !== me && g.link.now() > g.due + 3000) return finish(g.game.canWin(me) ? me : null, g.game.canWin(me) ? 'time' : 'time, but no mating material');
     if (!g.clocks || dead) return; const c = now();
     for (const e of root.querySelectorAll('.clock')) { const k = e.dataset.c; e.textContent = mmss(c[k]); e.classList.toggle('on', !g.result && !!g.t0 && g.game.turn === k); e.classList.toggle('low', c[k] < 20000 && c[k] < g.tc.base / 3); }
     if (g.result || !g.t0) return;
@@ -112,7 +114,7 @@ export function gameScreen(app, root) {
   function human(f, t, p) {
     const h = commit(f, t, p); if (!h) return render(true);
     if (solo) { if (g.autoflip && !g.result) setTimeout(() => { if (!dead) { board.flip(g.game.turn === 'b'); render(true); } }, 260); return; }
-    if (g.mode === 'online') g.link.send({ t: 'move', i: g.game.ply - 1, m: h.uci, c: g.clocks ? Math.round(g.clocks[me]) : null });
+    if (g.cloud) { if (!g.result) g.offered = false; g.sent = g.link.move(g.game.ply - 1, h.uci, g.clocks?.[me]).catch(() => {}); } else if (g.mode === 'online') g.link.send({ t: 'move', i: g.game.ply - 1, m: h.uci, c: g.clocks ? Math.round(g.clocks[me]) : null });
     else think();
   }
   function premove() { const q = board.pre; if (!q || g.result || g.game.turn !== me) return; board.pre = null; const v = g.game.find(q.from, q.to, 'q'); if (v) human(q.from, q.to, 'q'); else board.paint(); }
@@ -146,7 +148,7 @@ export function gameScreen(app, root) {
     if (g.mode === 'echo' && g.game.ply >= 6) note = echoLearn(g.game, other(me), 1 - mine, op?.name.split(':')[0]);
     if (g.game.ply >= 2 || g.fen) store.games.unshift({ id: g.id, tm: g.times.slice(0, g.game.ply), t: Date.now(), mode: g.mode, variant: g.variant, fen: g.game.startFen === START_FEN ? '' : g.game.startFen, moves: g.game.history.map((h) => h.uci).join(' '), color: me, winner, reason, tc: g.tc?.name || '', pool: g.pool, rated: !!g.rated, diff, r: solo ? 0 : Math.round(before), opp: solo ? null : { name: g.opp.name, r: Math.round(g.opp.r || 0), look: g.opp.look }, names: g.names, eco: op?.name || '' });
     if (store.games.length > 300) store.games.length = 300;
-    award(app, { game: g, mine }); persist(); save(); play(mine === 1 || solo && winner ? 'win' : mine === 0 ? 'lose' : 'draw'); buzz([30, 60, 30]); render();
+    award(app, { game: g, mine }); persist(); save(!!g.cloud); if (g.cloud) Promise.resolve(g.sent).then(() => g.link.finish(winner, reason)); play(mine === 1 || solo && winner ? 'win' : mine === 0 ? 'lose' : 'draw'); buzz([30, 60, 30]); render();
     setTimeout(() => { if (!dead) endSheet(mine, diff, note); }, 650);
   }
   function endSheet(mine, diff, note) {
@@ -158,21 +160,22 @@ export function gameScreen(app, root) {
 
   const step = (v) => { view = Math.max(0, Math.min(g.game.ply, v)); board.setArrows([]); render(); };
   const A = {
-    async back() { if (g.mode === 'online' && !g.result) { if (!await confirmSheet('Leave this game?', 'Leaving counts as resigning.', 'Leave', 'Stay')) return; g.link.send({ t: 'resign' }); finish(other(me), 'resignation'); } app.go(g.mode === 'drill' ? g.drill.back : 'home'); },
+    async abort() { if (await confirmSheet('Cancel this game?', 'It has barely started, so nobody loses.', 'Cancel the game', 'Keep playing') && !g.result && g.game.ply < 2) { g.result = { winner: null, reason: 'aborted' }; g.link.finish('', 'aborted'); app.go('friend'); } },
+    async back() { if (g.cloud) return app.go(g.result ? 'home' : 'friend'); if (g.mode === 'online' && !g.result) { if (!await confirmSheet('Leave this game?', 'Leaving counts as resigning.', 'Leave', 'Stay')) return; g.link.send({ t: 'resign' }); finish(other(me), 'resignation'); } app.go(g.mode === 'drill' ? g.drill.back : 'home'); },
     flip() { board.flip(); if (solo) g.flip = board.flipped; render(true); }, first: () => step(0), prev: () => step(view - 1), next: () => step(view + 1), last: () => step(g.game.ply), ply: (d) => step(+d.i),
     takeback() { if (g.result || g.rated) return; botTok++; app.engine.cancel(); g.thinking = false; g.game.undo(); if (!solo && g.game.turn !== me) g.game.undo(); g.times.length = Math.min(g.times.length, g.game.ply); g.mt = performance.now(); view = g.game.ply; if (g.clocks) g.t0 = g.game.ply >= 2 ? performance.now() : 0; persist(); render(); if (!solo && g.game.turn !== me) think(); },
     async hint() { if (!canMove()) return; const ply = g.game.ply; toast('Looking'); try { const a = await app.engine.analyse(g.game, { depth: 14, ms: 700 }); if (g.game.ply !== ply || dead) return; const v = g.game.find(a.lines[0].uci); board.setArrows([{ from: v.from, to: v.to, kind: 'best' }]); } catch { toast('No hint available right now'); } },
-    async resign() { if (g.result) return; if (!await confirmSheet(g.mode === 'drill' ? 'Give up this attempt?' : 'Resign this game?', solo ? 'The player to move loses.' : 'Your opponent wins.', g.mode === 'drill' ? 'Give up' : 'Resign', 'Keep playing') || g.result) return; if (g.mode === 'online') g.link.send({ t: 'resign' }); finish(other(solo ? g.game.turn : me), 'resignation'); },
+    async resign() { if (g.result) return; if (!await confirmSheet(g.mode === 'drill' ? 'Give up this attempt?' : 'Resign this game?', solo ? 'The player to move loses.' : 'Your opponent wins.', g.mode === 'drill' ? 'Give up' : 'Resign', 'Keep playing') || g.result) return; if (g.mode === 'online' && !g.cloud) g.link.send({ t: 'resign' }); finish(other(solo ? g.game.turn : me), 'resignation'); },
     async draw() {
       if (g.result) return;
       if (solo) { if (await confirmSheet('Agree a draw?', 'Both players accept.', 'Draw', 'Keep playing')) finish(null, 'agreement'); return; }
-      if (g.mode === 'online') { g.offered = true; g.link.send({ t: 'draw' }); toast('Draw offered'); return tools(); }
+      if (g.mode === 'online') { g.offered = true; g.cloud ? g.link.offer(true).catch(() => {}) : g.link.send({ t: 'draw' }); toast('Draw offered'); return tools(); }
       if (g.game.ply < 40 && (g.score ?? 0) > -80) return toast(`${g.opp.name} wants to play on`);
       if ((g.score ?? 0) <= 15) { botTok++; finish(null, 'agreement'); } else toast(`${g.opp.name} declines`);
     },
-    emote() { sheet(`<h2>Send a reaction</h2><div class="chips">${EMOTES.map((e, i) => `<button class="chip" data-act="e" data-i="${i}">${e}</button>`).join('')}</div>`, { e: (d) => { g.link.send({ t: 'emote', i: +d.i }); toast('Sent'); } }); },
+    emote() { sheet(`<h2>Send a reaction</h2><div class="chips">${EMOTES.map((e, i) => `<button class="chip" data-act="e" data-i="${i}">${e}</button>`).join('')}</div>`, { e: (d) => { g.cloud ? g.link.emote(+d.i).catch(() => {}) : g.link.send({ t: 'emote', i: +d.i }); toast('Sent'); } }); },
     review: () => app.go('review/' + g.id), home: () => app.go('home'),
-    again() { if (g.mode === 'online') { if (!g.link.conn?.open) return toast('Your friend has left'); g.link.send({ t: 'rematch' }); g.wantRematch = true; if (g.theyWant) return startRematch(); return toast('Rematch offered'); } const c = { mode: g.mode, variant: g.variant, tc: g.tc, botId: g.botId, rated: g.rated, names: g.names, autoflip: g.autoflip, drill: g.drill, fen: g.drill?.fen || g.fen, color: g.mode === 'drill' ? null : other(me) }; newGame(app, c); app.go('game', true); },
+    again() { if (g.cloud) return app.rematch(g); if (g.mode === 'online') { if (!g.link.conn?.open) return toast('Your friend has left'); g.link.send({ t: 'rematch' }); g.wantRematch = true; if (g.theyWant) return startRematch(); return toast('Rematch offered'); } const c = { mode: g.mode, variant: g.variant, tc: g.tc, botId: g.botId, rated: g.rated, names: g.names, autoflip: g.autoflip, drill: g.drill, fen: g.drill?.fen || g.fen, color: g.mode === 'drill' ? null : other(me) }; newGame(app, c); app.go('game', true); },
   };
   acts(root, A);
   const keys = (e) => { if (e.target.closest('input,textarea,select,.sheet') || document.querySelector('.scrim')) return; const m = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last', f: 'flip' }[e.key]; if (m) { e.preventDefault(); A[m](); } };
@@ -203,8 +206,23 @@ export function gameScreen(app, root) {
     if (d.res && !g.result) { if (d.res.reason === 'time' || d.res.reason === 'resignation') finish(d.res.winner === me ? me : d.res.winner === null ? null : other(me), d.res.reason); }
     if (ch) premove();
   }
-  let lostT;
-  if (g.mode === 'online') {
+  let lostT, emK = g.link?.d?.em?.k, asked = '';
+  /** Bring the board in line with the online record. pending: our own write has not reached the server yet. */
+  function takeDoc(d, pending) {
+    if (dead) return; if (!d) { if (!g.result) { toast('This game is no longer available'); app.go('friend'); } return; } if (g.result) return;
+    const was = [g.ready, g.offered, g.chat].join(); g.ready = g.link.synced; const H = g.game.history, L = d.moves; if (L.some((m, i) => i < H.length && H[i].uci !== m)) { toast('This game was updated from another device'); return app.openGame(d.id); }
+    if (L.length < H.length && !pending) { while (g.game.ply > L.length) g.game.undo(); g.times.length = Math.min(g.times.length, g.game.ply); view = g.game.ply; board.pre = null; toast('That move did not go through. Try again.'); render(true); }
+    let theirs = false; for (let i = H.length; i < L.length; i++) { view = g.game.ply; const who = g.game.turn; if (!commit(L[i], null, null, d.clk ? d.clk[who] - g.tc.inc : null)) { toast('Your friend’s app sent an impossible move'); g.ready = false; return; } theirs = who !== me; if (g.result) return; }
+    if (!pending && d.clk) { g.clocks = { ...d.clk }; g.t0 = L.length >= 2 ? performance.now() - Math.max(0, g.link.now() - d.at) : 0; } g.due = d.days ? d.at + d.days * 864e5 : 0;
+    if (d.em?.k !== emK) { emK = d.em?.k; if (d.em?.by === d.foe && EMOTES[d.em.i]) { const t = (g.chat = EMOTES[d.em.i]); setTimeout(() => { if (!dead && g.chat === t) { g.chat = ''; render(true); } }, 5000); } }
+    if (g.offered && !pending && !d.draw) { g.offered = false; if (!theirs) toast('Draw declined'); }
+    if (d.draw === d.foe && asked !== d.draw + L.length) { asked = d.draw + L.length; sheet(`<h2>${esc(g.opp.name)} offers a draw</h2><div class="row"><button class="btn" data-act="no">Play on</button><button class="btn primary" data-act="yes">Accept</button></div>`, { yes: () => finish(null, 'agreement'), no: () => { g.link.offer(false).catch(() => {}); } }); }
+    const end = g.game.status(); if (end.over) return finish(end.winner, end.reason);
+    if (d.st === 'over') { const { win, why } = d.res || {}; if (why === 'aborted') { g.result = { winner: null, reason: why }; g.link.finish('', why); toast(`${g.opp.name} cancelled the game`); return app.go('friend'); } if (['resignation', 'time', 'time, but no mating material', 'agreement'].includes(why)) return finish(win === 'w' || win === 'b' ? win : null, why); g.result = { winner: null, reason: 'aborted' }; g.link.finish('', why); toast('The result did not match the board, so it was not counted'); return app.go('friend'); }
+    if (theirs) premove(); else if (was !== [g.ready, g.offered, g.chat].join()) render(true);
+  }
+  if (g.cloud) { g.link.on = { doc: takeDoc, status(s, text) { if (!dead && !g.result) toast(text); } }; g.link.open(); }
+  else if (g.mode === 'online') {
     g.link.on = { message: onMsg, status(s, text) { g.ready = s === 'open' || !!g.link.conn?.open; clearTimeout(lostT); if (s === 'open') { g.link.send(syncMsg()); toast('Connected'); } else if (!g.result) { toast(text); lostT = setTimeout(() => { if (!dead && !g.result && !g.ready) { g.ready = true; finish(g.game.ply > 4 ? me : null, 'abandoned'); } }, 60000); } if (!dead) render(true); } };
     g.ready = !!g.link.conn?.open; for (const m of g.link.held?.splice(0) || []) onMsg(m);
   }
@@ -213,8 +231,14 @@ export function gameScreen(app, root) {
   const vis = () => { if (document.hidden) persist(); }; document.addEventListener('visibilitychange', vis);
   return () => {
     persist(); dead = true; botTok++; clearInterval(tick); clearTimeout(lostT); app.engine.cancel(); removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', vis); g.thinking = false;
-    if (g.mode === 'online') { if (!g.moving) g.link.close(); } else if (g.clocks && !g.result) { g.clocks = now(); g.t0 = 0; }
+    if (g.cloud) { g.link.close(); if (G === g && !g.result) G = null; } else if (g.mode === 'online') { if (!g.moving) g.link.close(); } else if (g.clocks && !g.result) { g.clocks = now(); g.t0 = 0; }
   };
+}
+/** Open a game between friends that lives in the online database. */
+export function playCloud(app, link, d, opp) {
+  if (G) G.moving = true; newGame(app, { mode: 'online', cloud: true, variant: d.variant, fen: d.variant === 'chess960' ? d.fen : undefined, tc: d.tc, rated: d.rated, color: d.color });
+  for (const m of d.moves) if (!G.game.move(m)) break;
+  Object.assign(G, { id: d.id, link, opp, foe: d.foe, days: d.days, ready: false }); if (d.clk) G.clocks = { ...d.clk }; link.d = d; app.go('game', true);
 }
 export const EMOTES = ['Good luck', 'Nice move', 'Oops', 'Well played', 'Thinking…', 'Thanks', 'Wow', 'One more?'];
 
@@ -235,7 +259,7 @@ function begin(app, link, isHost, o, opp) {
   newGame(app, { mode: 'online', variant: o.variant, fen: std && o.variant !== 'chess960' ? undefined : o.fen, tc: o.tc, rated: o.rated, color: o.color }); Object.assign(G, { gid: o.gid, link, isHost, opp }); link.held = [];
   link.on = { status() {}, message: (m) => link.held.push(m) }; app.go('game', true);
 }
-const cleanOpp = (d) => ({ name: String(d.name || 'Friend').replace(/[^\p{L}\p{N} ._'-]/gu, '').trim().slice(0, 18) || 'Friend', r: Math.max(100, Math.min(3300, +d.r || 1000)), rd: Math.max(45, Math.min(350, +d.rd || 200)), look: /^[a-z]{2,10} #[0-9a-f]{6} #[0-9a-f]{6}$/.test(d.look) ? d.look : 'you #6fcfb4 #ffffff' });
+export const cleanOpp = (d) => ({ name: String(d.name || 'Friend').replace(/[^\p{L}\p{N} ._'-]/gu, '').trim().slice(0, 18) || 'Friend', r: Math.max(100, Math.min(3300, +d.r || 1000)), rd: Math.max(45, Math.min(350, +d.rd || 200)), look: /^[a-z]{2,10} #[0-9a-f]{6} #[0-9a-f]{6}$/.test(d.look) ? d.look : 'you #6fcfb4 #ffffff' });
 const hello = (pool) => { const r = rating(pool); return { t: 'hello', name: store.name, r: Math.round(r.r), rd: Math.round(r.rd), look: store.look }; };
 export function hostGame(app, code, o, onStatus) {
   const link = new Link({ status: onStatus, message(d) { if (d.t !== 'hello') return; link.send(hello(poolOf(o.tc, o.variant))); setupOnline(app, link, true, o, cleanOpp(d)); } }); link.host(code).catch((e) => onStatus('failed', e.message)); return link;

@@ -3,15 +3,19 @@ import CONFIG from './cloud-config.js';
 import { store, save, fresh, adopt } from './store.js';
 import { merge, trim, canon } from './merge.js';
 const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/firebase-', KEY = 'chess-rivals.sync', LIMIT = 900000, GAP = 60000, MENUS = ['', 'home', 'bots', 'echo', 'puzzles', 'path', 'learn', 'trainer', 'you', 'settings'];
-let cfg = CONFIG, S = {}, sdk = null, auth = null, user = null, busy = null, timer = 0, sentAt = 0, onChange = () => {};
+let cfg = CONFIG, S = {}, sdk = null, auth = null, site = null, fire = null,  user = null, busy = null, timer = 0, sentAt = 0, onChange = () => {};
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { try { localStorage.setItem(KEY, JSON.stringify({ ...S, base: null, pend: null })); } catch { /* storage is full; the next sync still merges */ } } };
-export const cloud = { get on() { return !!cfg; }, get user() { return user && { email: user.email || 'Signed in' }; }, get waiting() { return !!S.in && !user; }, state: '', get at() { return S.at || 0; } };
-const tell = (state) => { cloud.state = state; onChange(); };
+export const cloud = { get on() { return !!cfg; }, get user() { return user && { email: user.email || 'Signed in' }; }, get uid() { return user?.uid || ''; }, get waiting() { return !!S.in && !user; }, state: '', get at() { return S.at || 0; } };
+const tell = (state) => { cloud.state = state; onChange(); dispatchEvent(new Event('chess-user')); };
 /** Load Google's sign-in library. Fetched on the screens that offer sign-in, and at start for people who are signed in. */
 export function ready() {
   if (!cfg) return Promise.reject(new Error('off'));
-  return (sdk ||= (async () => { const [A, B] = await Promise.all([import(SDK + 'app.js'), import(SDK + 'auth.js')]); auth = B.getAuth(A.initializeApp(cfg)); await auth.authStateReady(); return B; })().catch((e) => { sdk = null; throw e; }));
+  return (sdk ||= (async () => { const [A, B] = await Promise.all([import(SDK + 'app.js'), import(SDK + 'auth.js')]); site = A.initializeApp(cfg); auth = B.getAuth(site); await auth.authStateReady(); return B; })().catch((e) => { sdk = null; throw e; }));
+}
+/** The live database, for friends and their games. */
+export function firestore() {
+  return (fire ||= (async () => { await ready(); const F = await import(SDK + 'firestore.js'), db = F.getFirestore(site); if (cfg.emulator) F.connectFirestoreEmulator(db, '127.0.0.1', cfg.emulator, { mockUserToken: { sub: user.uid, user_id: user.uid } }); return { F, db }; })().catch((e) => { fire = null; throw e; }));
 }
 const WORDS = { 'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.', 'auth/network-request-failed': 'No connection. Try again when you are online.', 'auth/unauthorized-domain': 'This web address is not allowed to sign in yet.', 'auth/operation-not-supported-in-this-environment': 'Sign-in does not work here. Open the app in your browser and try again.' };
 /** Returns '' when signed in, or a sentence that says what went wrong. ask() decides whether another account may replace the progress here. */
@@ -24,7 +28,7 @@ async function start(u, swap) { user = u; const other = S.uid !== u.uid; if (oth
 /** Progress stays on this device after signing out. */
 export async function signOut() { if (timer) await sync({ force: true }); clearTimeout(timer); timer = 0; try { const B = await ready(); await B.signOut(auth); } finally { user = null; S.in = 0; keep(); tell(''); } }
 /** Remove the online copy, then sign out. */
-export async function forget() { if (busy) await busy.catch(() => {}); const r = await call('DELETE'); if (!r.ok && r.status !== 404) throw new Error('delete'); S = { uid: S.uid, in: 1 }; clearTimeout(timer); timer = 0; await signOut(); }
+export async function forget(first) { await first?.(); if (busy) await busy.catch(() => {}); const r = await call('DELETE'); if (!r.ok && r.status !== 404) throw new Error('delete'); S = { uid: S.uid, in: 1 }; clearTimeout(timer); timer = 0; await signOut(); }
 async function call(method, query = '', body) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
   try { return await fetch(`https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/players/${user.uid}${query}`, { method, signal: ctl.signal, headers: { Authorization: 'Bearer ' + await user.getIdToken(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }); } finally { clearTimeout(t); }

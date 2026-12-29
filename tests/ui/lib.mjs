@@ -2,8 +2,8 @@
 import { chromium } from 'playwright-core';
 export const URL0 = process.env.APP || 'http://localhost:8123/';
 export const BASE = { v: 1, onboarded: true, start: 1000, set: { anim: 0 }, puzzles: {}, echo: {} };
-export async function open({ w = 390, h = 844, state = BASE, dark = true, url = URL0, browser } = {}) {
-  const b = browser || await chromium.launch({ channel: 'chrome' }), c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 800, isMobile: w < 800, colorScheme: dark ? 'dark' : 'light' }), p = await c.newPage(); p.errs = [];
+export async function open({ w = 390, h = 844, state = BASE, dark = true, url = URL0, browser, csp = true } = {}) {
+  const b = browser || await chromium.launch({ channel: 'chrome' }), c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 800, isMobile: w < 800, colorScheme: dark ? 'dark' : 'light', bypassCSP: !csp }), p = await c.newPage(); p.errs = [];
   p.on('console', (m) => m.type() === 'error' && p.errs.push(m.text())); p.on('pageerror', (e) => p.errs.push('PAGE ' + e.message));
   await c.addInitScript((s) => { if (s && !localStorage['tabiya.v1']) localStorage['tabiya.v1'] = JSON.stringify(s); }, state);
   await p.goto(url); await p.waitForFunction(() => window.tabiya && !document.querySelector('#boot'), null, { timeout: 20000 });

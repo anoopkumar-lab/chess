@@ -1,10 +1,10 @@
 // Sign-in and sync against a stand-in for Google sign-in and the database: two phones, lost answers, conflicts, another account, sign-out.
 import { open, ok, run, BASE, URL0 } from './lib.mjs';
+import { Fake } from './fake-db.mjs';
 const docs = {}, log = []; let tick = 1, drop = '', race = null;
-const AUTH = `export class GoogleAuthProvider { setCustomParameters() {} } const K = 'fake-user'; const mk = (uid) => uid && { uid, email: uid + '@example.com', getIdToken: async () => 'tok-' + uid };
-const auth = { get currentUser() { return mk(localStorage[K]); }, authStateReady: async () => {} }; export const getAuth = () => auth; export async function signInWithPopup() { if (window.popup === 'closed') throw { code: 'auth/popup-closed-by-user' }; localStorage[K] = window.who || 'ann'; return { user: auth.currentUser }; } export async function signOut() { delete localStorage[K]; }`;
+const db = new Fake();
 async function wire(A) {
-  await A.c.route('https://www.gstatic.com/firebasejs/**', (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: r.request().url().includes('auth') ? AUTH : 'export const initializeApp = (c) => c;' }));
+  await db.wire(A);
   await A.c.route('https://firestore.googleapis.com/**', async (r) => {
     const q = r.request(), u = new URL(q.url()), uid = u.pathname.split('/').pop(), m = q.method(), H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: H }); log.push(m);
     const send = (status, body = {}) => r.fulfill({ status, headers: H, contentType: 'application/json', body: JSON.stringify(body) }); if (q.headers().authorization !== 'Bearer tok-' + uid) return send(403); if (drop === 'all') return r.abort(); if (m === 'DELETE') { delete docs[uid]; return send(200); } if (m === 'GET') return docs[uid] ? send(200, docs[uid]) : send(404);

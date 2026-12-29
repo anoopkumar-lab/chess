@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function card(c) { return c is map && c.keys().hasOnly(['name', 'look', 'r']) && c.name is string && c.name.size() <= 18 && c.look is string && c.look.size() <= 40 && c.r is map && c.r.size() <= 6; }
+
+    // A player's saved progress: theirs alone.
+    match /players/{uid}/{doc=**} {
+      allow read, write: if signed() && me() == uid;
+    }
+
+    // Friend codes. Knowing the whole code is the only way to look one up.
+    match /codes/{code} {
+      function mine() { return code.matches('^[A-Z2-9]{8}$') && request.resource.data.keys().hasOnly(['uid', 'card']) && request.resource.data.uid == me() && card(request.resource.data.card); }
+      allow get: if signed();
+      allow create: if signed() && mine();
+      allow update: if signed() && resource.data.uid == me() && mine();
+      allow delete: if signed() && resource.data.uid == me();
+    }
+
+    // Friendships. One side asks with the other's current code, and only the other side can accept.
+    match /friends/{pair} {
+      function n() { return request.resource.data; }
+      allow read: if signed() && me() in resource.data.u;
+      allow create: if signed() && n().keys().hasOnly(['u', 'from', 'ok', 'code', 'who', 'at']) && n().u.size() == 2 && n().u[0] < n().u[1] && pair == n().u[0] + '_' + n().u[1]
+        && me() in n().u && n().from == me() && n().ok == false && n().at == request.time && n().who.keys().hasOnly(n().u) && card(n().who[n().u[0]]) && card(n().who[n().u[1]])
+        && get(/databases/$(database)/documents/codes/$(n().code)).data.uid in n().u && get(/databases/$(database)/documents/codes/$(n().code)).data.uid != me();
+      allow update: if signed() && me() in resource.data.u && changed().hasOnly(['ok', 'who']) && (n().ok == resource.data.ok || (n().ok == true && resource.data.from != me()))
+        && n().who.diff(resource.data.who).affectedKeys().hasOnly([me()]) && card(n().who[me()]);
+      allow delete: if signed() && me() in resource.data.u;
+    }
+
+    // Challenges and games between friends.
+    match /games/{id} {
+      function n() { return request.resource.data; }
+      function r() { return resource.data; }
+      function mine() { return me() == r().w ? 'w' : 'b'; }
+      function foe() { return me() == r().w ? 'b' : 'w'; }
+      function foeId() { return me() == r().w ? r().b : r().w; }
+      function turn() { return r().n % 2 == 0 ? 'w' : 'b'; }
+      function fresh() {
+        return n().keys().hasOnly(['v', 'u', 'w', 'b', 'from', 'st', 'variant', 'fen', 'tc', 'inc', 'days', 'rated', 'n', 'moves', 'last', 'clk', 'at', 'draw', 'em', 'res', 'open', 'who', 'seen'])
+          && n().v == 1 && n().u.size() == 2 && n().u[0] < n().u[1] && me() in n().u && n().from == me() && n().w in n().u && n().b in n().u && n().w != n().b
+          && n().st == 'ask' && n().variant in ['standard', 'chess960', 'koth', 'threecheck'] && n().fen is string && n().fen.size() <= 100 && n().tc is string && n().tc.size() <= 6
+          && n().inc is int && n().days in [0, 1, 3, 7] && n().rated is bool && n().n == 0 && n().moves == '' && n().last == '' && n().draw == '' && n().em == null && n().res == null
+          && (n().clk == null || (n().days == 0 && n().clk.w is int && n().clk.w <= 3600000 && n().clk.b == n().clk.w)) && n().at == request.time && n().open == n().u && n().seen == {} && n().who.keys().hasOnly(n().u) && card(n().who[me()]);
+      }
+      function accept() { return r().st == 'ask' && r().from != me() && n().st == 'on' && changed().hasOnly(['st', 'at', 'who']) && n().at == request.time && n().who.diff(r().who).affectedKeys().hasOnly([me()]) && card(n().who[me()]); }
+      function decline() { return r().st == 'ask' && r().from != me() && n().st == 'no' && changed().hasOnly(['st', 'open']) && n().open == [r().from]; }
+      function clockOk() { return r().clk == null ? n().clk == null : n().clk[foe()] == r().clk[foe()] && n().clk[mine()] is int && n().clk[mine()] <= r().clk[mine()] + r().inc; }
+      function move() {
+        return r().st == 'on' && changed().hasOnly(['n', 'moves', 'last', 'at', 'clk', 'draw']) && mine() == turn() && n().n == r().n + 1 && n().n <= 1000 && n().at == request.time
+          && n().last.matches('^[a-h][1-8][a-h][1-8][nbrq]?$') && n().moves == r().moves + n().last + ' ' && n().draw == '' && clockOk();
+      }
+      function talk() { return r().st == 'on' && changed().hasOnly(['draw', 'em', 'seen']) && n().draw in [r().draw, me(), ''] && n().seen.diff(r().seen).affectedKeys().hasOnly([me()]) && (n().em == r().em || (n().em.by == me() && n().em.i is int && n().em.k is int && n().em.size() == 3)); }
+      function late() { return r().clk != null ? r().n >= 2 && request.time > r().at + duration.value(r().clk[turn()], 'ms') : r().days > 0 && request.time > r().at + duration.value(r().days, 'd'); }
+      function finish() {
+        return r().st == 'on' && n().st == 'over' && changed().hasOnly(['st', 'res']) && n().res.keys().hasOnly(['win', 'why']) && n().res.win in ['w', 'b', ''] && (
+          (n().res.why == 'resignation' && n().res.win == foe())
+          || (n().res.why == 'agreement' && n().res.win == '' && r().draw == foeId())
+          || (n().res.why == 'aborted' && n().res.win == '' && r().n < 2)
+          || (n().res.why in ['time', 'time, but no mating material'] && (n().res.win == foe() || (turn() == foe() && late()) || (n().res.win == '' && turn() == mine())))
+          || (n().res.why in ['checkmate', 'stalemate', 'threefold repetition', 'fifty-move rule', 'not enough material', 'king reached the centre', 'three checks'] && r().n >= 2));
+      }
+      function done() { return r().st in ['over', 'no'] && changed().hasOnly(['open']) && n().open == r().open.removeAll([me()]); }
+      allow read: if signed() && (me() in resource.data.open || me() in resource.data.u);
+      allow create: if signed() && fresh() && get(/databases/$(database)/documents/friends/$(n().u[0] + '_' + n().u[1])).data.ok == true;
+      allow update: if signed() && me() in r().u && (accept() || decline() || move() || talk() || finish() || done());
+      allow delete: if signed() && me() in r().u && ((r().st == 'ask' && r().from == me()) || (r().st in ['over', 'no'] && r().open.hasOnly([me()])));
+    }
+  }
+}
