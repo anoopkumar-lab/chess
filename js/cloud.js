@@ -8,7 +8,7 @@ try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { try { localStorage.setItem(KEY, JSON.stringify({ ...S, base: null, pend: null })); } catch { /* storage is full; the next sync still merges */ } } };
 export const cloud = { get on() { return !!cfg; }, get user() { return user && { email: user.email || 'Signed in' }; }, get waiting() { return !!S.in && !user; }, state: '', get at() { return S.at || 0; } };
 const tell = (state) => { cloud.state = state; onChange(); };
-/** Load Google's sign-in library. Only people who use sign-in ever fetch it. */
+/** Load Google's sign-in library. Fetched on the screens that offer sign-in, and at start for people who are signed in. */
 export function ready() {
   if (!cfg) return Promise.reject(new Error('off'));
   return (sdk ||= (async () => { const [A, B] = await Promise.all([import(SDK + 'app.js'), import(SDK + 'auth.js')]); auth = B.getAuth(A.initializeApp(cfg)); await auth.authStateReady(); return B; })().catch((e) => { sdk = null; throw e; }));
@@ -49,7 +49,7 @@ export function sync({ swap = false, force = false } = {}) {
   })().then(() => { tell('ok'); }, (e) => { tell(e.newer ? 'newer' : 'error'); }).finally(() => { busy = null; }));
 }
 function later() { if (!user) return; clearTimeout(timer); timer = setTimeout(async () => { timer = 0; if (!inMenu()) return later(); await sync(); }, Math.max(4000, GAP - (Date.now() - sentAt))); }
-/** Called once at start. Someone who has never signed in causes no traffic at all. */
+/** Called once at start. Someone who has never signed in sends nothing to the account service. */
 export function begin(changed) {
   onChange = changed; if (!cfg) return; addEventListener('chess-saved', () => { if (user && !busy && !timer) later(); });
   const back = async () => { if (!S.in || document.hidden || !navigator.onLine) return; if (!user) { try { await ready(); } catch { return; } if (!auth.currentUser) { S.in = 0; keep(); return tell(''); } if (auth.currentUser.uid !== S.uid) { S = { uid: auth.currentUser.uid, in: 1 }; } user = auth.currentUser; tell(''); return sync(); } if (Date.now() - (S.at || 0) > 5000) sync(); };
