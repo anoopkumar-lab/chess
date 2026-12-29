@@ -19,7 +19,7 @@ export const oppFrom = (card, pool) => { const r = card?.r?.[pool]; return clean
 function tidy(id, d) {
   if (d?.v !== 1 || !Array.isArray(d.u) || !d.u.includes(net.uid) || !VARIANTS.includes(d.variant) || typeof d.fen !== 'string' || typeof d.moves !== 'string') return null;
   const color = d.w === net.uid ? 'w' : 'b', foe = d.u.find((x) => x !== net.uid), tc = d.clk ? tcOf(d.tc) : null; if (d.clk && !tc) return null;
-  return { id, color, foe, st: d.st, from: d.from, variant: d.variant, fen: d.variant === 'chess960' ? d.fen : START_FEN, tc, days: [1, 3, 7].includes(d.days) ? d.days : 0, rated: !!d.rated, n: d.n, moves: d.moves.trim() ? d.moves.trim().split(' ') : [], clk: d.clk ? { w: +d.clk.w || 0, b: +d.clk.b || 0 } : null,
+  return { id, color, foe, st: d.st, from: d.from, variant: d.variant, fen: d.variant === 'chess960' ? d.fen : START_FEN, tc, days: [1, 3, 7].includes(d.days) ? d.days : 0, n: d.n, moves: d.moves.trim() ? d.moves.trim().split(' ') : [], clk: d.clk ? { w: +d.clk.w || 0, b: +d.clk.b || 0 } : null,
     at: d.at?.toMillis?.() || 0, draw: d.draw, em: d.em, res: d.res, card: d.who?.[foe] || {}, myTurn: d.st === 'on' && (d.n % 2 === 0 ? 'w' : 'b') === color, seen: d.seen?.[net.uid]?.toMillis?.() || 0 };
 }
 export const gameById = (id) => net.games.find((g) => g.id === id);
@@ -53,10 +53,10 @@ export async function befriend(code, who) {
 export const acceptFriend = (f) => F.updateDoc(F.doc(db, 'friends', f.pair), { ok: true, ['who.' + net.uid]: myCard() });
 export const unfriend = (f) => F.deleteDoc(F.doc(db, 'friends', f.pair));
 
-/** Challenge a friend. o: {variant, tc, days, rated, color} */
+/** Challenge a friend. o: {variant, tc, days, color} */
 export async function challenge(uid, o) {
   const u = [net.uid, uid].sort(), f = net.friends.find((x) => x.uid === uid), days = +o.days || 0, tc = days ? null : tcOf(o.tc), color = o.color === 'w' || o.color === 'b' ? o.color : Math.random() < 0.5 ? 'w' : 'b', id = rnd(12), w = color === 'w' ? net.uid : uid;
-  await F.setDoc(F.doc(db, 'games', id), { v: 1, u, w, b: w === uid ? net.uid : uid, from: net.uid, st: 'ask', variant: o.variant, fen: o.variant === 'chess960' ? chess960Fen() : START_FEN, tc: tc?.name || '', inc: tc?.inc || 0, days, rated: !!o.rated, n: 0, moves: '', last: '', clk: tc ? { w: tc.base, b: tc.base } : null, at: F.serverTimestamp(), draw: '', em: null, res: null, open: u, who: { [net.uid]: myCard(), [uid]: f?.card || {} }, seen: {} }); return id;
+  await F.setDoc(F.doc(db, 'games', id), { v: 1, u, w, b: w === uid ? net.uid : uid, from: net.uid, st: 'ask', variant: o.variant, fen: o.variant === 'chess960' ? chess960Fen() : START_FEN, tc: tc?.name || '', inc: tc?.inc || 0, days, rated: false, n: 0, moves: '', last: '', clk: tc ? { w: tc.base, b: tc.base } : null, at: F.serverTimestamp(), draw: '', em: null, res: null, open: u, who: { [net.uid]: myCard(), [uid]: f?.card || {} }, seen: {} }); return id;
 }
 export const accept = (g) => F.updateDoc(F.doc(db, 'games', g.id), { st: 'on', at: F.serverTimestamp(), ['who.' + net.uid]: myCard() });
 export const decline = (g) => F.updateDoc(F.doc(db, 'games', g.id), { st: 'no', open: [g.from] });

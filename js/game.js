@@ -26,6 +26,7 @@ export const liveGame = () => G && !G.result && G;
 /** cfg: {mode: bot|echo|local|online|drill, variant, fen, tc, color, botId, rated, white, black, drill} */
 export function newGame(app, cfg) {
   G?.dispose?.();
+  if (cfg.mode === 'online') cfg = { ...cfg, rated: false }; // Friends could trade wins, so games between people never touch a rating.
   const variant = cfg.variant || 'standard', fen = cfg.fen || (variant === 'chess960' ? chess960Fen() : START_FEN);
   const color = cfg.color === 'random' || !cfg.color ? (Math.random() < 0.5 ? 'w' : 'b') : cfg.color;
   const pool = poolOf(cfg.tc, variant), mine = rating(pool);

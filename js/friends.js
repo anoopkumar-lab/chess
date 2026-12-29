@@ -10,7 +10,7 @@ import { $, acts, icon, esc, sheet, toast, confirmSheet, copy, seg } from './ui.
 import { play } from './sound.js';
 const RULES = { standard: '', chess960: 'Chess960', koth: 'King of the Hill', threecheck: 'Three-check' };
 const face = (card, n = 44) => avatar(oppFrom(card, 'rapid').look, n), nameOf = (card) => oppFrom(card, 'rapid').name, pool = (g) => poolOf(g.tc, g.variant);
-const terms = (g) => [g.days ? `${g.days} day${g.days > 1 ? 's' : ''} a move` : g.tc ? g.tc.name.replace('+0', ' min') : 'No clock', RULES[g.variant], g.rated ? 'Rated' : 'Casual'].filter(Boolean).join(', ');
+const terms = (g) => [g.days ? `${g.days} day${g.days > 1 ? 's' : ''} a move` : g.tc ? g.tc.name.replace('+0', ' min') : 'No clock', RULES[g.variant]].filter(Boolean).join(', ');
 const link = (code) => location.href.split('#')[0] + '#add/' + code;
 const send = async (text, url) => { if (navigator.share) { try { await navigator.share({ title: NAME, text, url }); } catch { /* closed */ } } else copy(url, 'Link copied'); };
 const oops = (e) => { console.warn(e?.code || e); toast(e?.code === 'permission-denied' ? 'That is not allowed any more. Ask your friend for a new link.' : 'That did not work. Check your connection and try again.'); };
@@ -58,7 +58,7 @@ export function addFriend(app, root, raw) {
 }
 /** Choose the terms and send a challenge. */
 function ask(app, f) {
-  if (!f) return; const o = { ...last(), days: 0 }, ui = options(o, { extra: `<div class="field"><span>Pace</span>${seg('days', [[0, 'Live'], [1, '1 day'], [3, '3 days'], [7, '7 days']], 0)}</div><p class="fine">Live uses the clock above. With days, each of you has that long for every move, and the clock is not used.</p>` });
+  if (!f) return; const o = { ...last(), days: 0 }, ui = options(o, { rated: false, extra: `<div class="field"><span>Pace</span>${seg('days', [[0, 'Live'], [1, '1 day'], [3, '3 days'], [7, '7 days']], 0)}</div><p class="fine">Live uses the clock above. With days, each of you has that long for every move, and the clock is not used.</p><p class="fine">Games between people never change your rating.</p>` });
   sheet(`<div class="bot-h">${face(f.card, 76)}<div><h2>Challenge ${esc(nameOf(f.card))}</h2><p>${esc(best(f.card))}</p></div></div>${ui.html}<button class="btn primary big-b" data-act="go">Send challenge</button>`, { ...ui.handlers, go(d, t, e, close) { t.disabled = true; ui.remember(); challenge(f.uid, o).then(() => { close(); sent(app, f); }, (x) => { t.disabled = false; oops(x); }); return false; } });
 }
 function sent(app, f) { app.go('friend'); sheet(`<h2>Challenge sent</h2><p>It pops up for ${esc(nameOf(f.card))} if the app is open. Otherwise it waits for them. You can also send a nudge.</p><div class="row"><button class="btn" data-act="x2">Done</button><button class="btn primary" data-act="nudge">${icon('share')} Send a nudge</button></div>`, { x2() {}, nudge() { send(`I challenged you on ${NAME}`, location.href.split('#')[0] + '#friend'); } }); }
@@ -68,7 +68,7 @@ async function take(app, g) { if (!g) return; try { await accept(g); app.openGam
 export function watch(app, redraw) {
   const known = new Map(); let first = true, home = '';
   app.openGame = async (id) => { const g = gameById(id); if (!g) return toast('This game is no longer available'); if (store.games.some((x) => x.id === id)) { clear(id); return app.go('review/' + id); } playCloud(app, new CloudGame(id), g, oppFrom(g.card, pool(g))); };
-  app.rematch = async (g) => { const f = by(g.foe); if (!f?.ok) return toast('You are not friends any more'); const back = net.games.find((x) => x.st === 'ask' && x.from === g.foe); if (back) return take(app, back); if (net.games.some((x) => x.st === 'ask' && x.foe === g.foe)) return toast('Your challenge is waiting for an answer'); try { await challenge(g.foe, { variant: g.variant, tc: g.tc?.name || '', days: g.days, rated: g.rated, color: g.color === 'w' ? 'b' : 'w' }); toast(`Rematch sent to ${g.opp.name}`); } catch (e) { oops(e); } };
+  app.rematch = async (g) => { const f = by(g.foe); if (!f?.ok) return toast('You are not friends any more'); const back = net.games.find((x) => x.st === 'ask' && x.from === g.foe); if (back) return take(app, back); if (net.games.some((x) => x.st === 'ask' && x.foe === g.foe)) return toast('Your challenge is waiting for an answer'); try { await challenge(g.foe, { variant: g.variant, tc: g.tc?.name || '', days: g.days, color: g.color === 'w' ? 'b' : 'w' }); toast(`Rematch sent to ${g.opp.name}`); } catch (e) { oops(e); } };
   const playing = () => location.hash === '#game' && !!liveGame(), busy = () => document.body.classList.contains('focus') && !(location.hash === '#game' && !liveGame());
   let shown = null; const popped = new Set();
   const pop = () => {
