@@ -13,7 +13,7 @@ import { puzzleHome, puzzleScreen, coordsScreen } from './puzzles.js';
 import { learnHome, lessonScreen, trainerHome, trainScreen } from './learn.js';
 import { reviewScreen, analysisScreen } from './review.js';
 
-const app = { version: '1.2.0', engine: new Engine(), core: null, go, theme };
+const app = { version: '1.3.0', engine: new Engine(), core: null, go, theme };
 const TABS = [['home', 'play', 'Play'], ['puzzles', 'puzzle', 'Puzzles'], ['learn', 'learn', 'Learn'], ['analysis', 'review', 'Analyse'], ['you', 'you', 'You']];
 const ROUTES = {
   home: [S.home, 'home'], bots: [S.bots, 'home'], echo: [S.echo, 'home'], friend: [S.friend, 'home'], join: [S.join, 'home'], game: [gameScreen], puzzles: [puzzleHome, 'puzzles'], puzzle: [puzzleScreen], path: [pathScreen, 'puzzles'], level: [levelScreen], coords: [coordsScreen],

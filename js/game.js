@@ -29,7 +29,7 @@ export function newGame(app, cfg) {
   const variant = cfg.variant || 'standard', fen = cfg.fen || (variant === 'chess960' ? chess960Fen() : START_FEN);
   const color = cfg.color === 'random' || !cfg.color ? (Math.random() < 0.5 ? 'w' : 'b') : cfg.color;
   const pool = poolOf(cfg.tc, variant), mine = rating(pool);
-  G = { ...cfg, id: Date.now().toString(36), variant, color, pool, game: new Game(app.core, { variant, fen }), clocks: cfg.tc ? { w: cfg.tc.base, b: cfg.tc.base } : null, t0: 0, result: null, seed: (Math.random() * 1e9) | 0, chat: '' };
+  G = { ...cfg, id: Date.now().toString(36), variant, color, pool, game: new Game(app.core, { variant, fen }), clocks: cfg.tc ? { w: cfg.tc.base, b: cfg.tc.base } : null, t0: 0, times: [], mt: 0, result: null, seed: (Math.random() * 1e9) | 0, chat: '' };
   if (cfg.mode === 'bot') { const b = botById(cfg.botId); G.opp = { name: b.name, r: b.r, rd: 50, look: b.look }; G.chat = b.line; }
   if (cfg.mode === 'echo') { G.opp = { name: 'Echo', r: echoRating(mine.r), rd: 60, look: 'echo #6fcfb4 #241b2a' }; G.chat = store.echo.games ? 'I remember our last game.' : 'Show me how you play.'; }
   if (cfg.mode === 'drill') { G.opp = { name: 'Engine', r: 3000, rd: 50, look: 'echo #f2a93b #241b2a' }; G.color = G.game.turn; }
@@ -37,11 +37,11 @@ export function newGame(app, cfg) {
 }
 function persist() {
   if (!G || G.result || ['online', 'drill'].includes(G.mode)) { if (G?.result && store.live?.id === G.id) { store.live = null; save(); } return; }
-  store.live = { id: G.id, mode: G.mode, variant: G.variant, color: G.color, tc: G.tc, botId: G.botId, rated: G.rated, names: G.names, opp: G.opp, pool: G.pool, fen: G.game.startFen, moves: G.game.history.map((h) => h.uci), clocks: G.clocks && now(), seed: G.seed, flip: G.flip }; save();
+  store.live = { id: G.id, mode: G.mode, variant: G.variant, color: G.color, tc: G.tc, botId: G.botId, rated: G.rated, names: G.names, opp: G.opp, pool: G.pool, fen: G.game.startFen, moves: G.game.history.map((h) => h.uci), clocks: G.clocks && now(), times: G.times, seed: G.seed, flip: G.flip }; save();
 }
 export function resume(app) {
   const L = store.live; if (!L) return null; if (G?.id === L.id) return G;
-  try { const game = new Game(app.core, { variant: L.variant, fen: L.fen }); for (const m of L.moves) if (!game.move(m)) throw 0; G = { ...L, game, clocks: L.clocks, t0: 0, result: null, chat: '' }; return G; } catch { store.live = null; save(); return null; }
+  try { const game = new Game(app.core, { variant: L.variant, fen: L.fen }); for (const m of L.moves) if (!game.move(m)) throw 0; G = { ...L, game, clocks: L.clocks, t0: 0, times: L.times || [], mt: 0, result: null, chat: '' }; return G; } catch { store.live = null; save(); return null; }
 }
 /** Clock values right now. */
 function now() { if (!G.clocks) return null; const c = { ...G.clocks }; if (G.t0) c[G.game.turn] -= performance.now() - G.t0; return c; }
@@ -102,6 +102,7 @@ export function gameScreen(app, root) {
     const mover = g.game.turn; let clockNow; if (g.clocks && g.t0) { clockNow = now()[mover]; if (remote == null && clockNow <= 0) { flagFall(mover); return null; } }
     const elapsedBase = g.clocks && g.t0 ? { ...g.clocks, [mover]: remote ?? clockNow } : null;
     const h = typeof f === 'string' ? g.game.move(f) : g.game.move(f, t, p); if (!h) return null;
+    g.times[g.game.ply - 1] = g.mt ? Math.round((performance.now() - g.mt) / 100) : null; g.mt = performance.now();
     if (elapsedBase) g.clocks = elapsedBase; if (g.clocks) { if (g.t0) g.clocks[mover] += g.tc.inc; g.t0 = g.game.ply >= 2 ? performance.now() : 0; }
     view = g.game.ply; g.offered = false; if (mover !== me || solo) g.chat = ''; const st = g.game.status(); moveSound(h, st.over && st.winner); buzz(h.capture ? 18 : 10); board.setArrows([]);
     render(board.dropped); board.dropped = false; board.say(`${mover === 'w' ? 'White' : 'Black'} played ${h.san}`); persist();
@@ -143,7 +144,7 @@ export function gameScreen(app, root) {
     if (g.rated && !solo && g.game.ply >= 2) diff = applyGame(rating(g.pool), { r: g.opp.r, rd: g.opp.rd || 80 }, mine);
     if (g.mode === 'bot') { const b = store.beaten[g.botId] || [0, 0, 0]; b[mine === 1 ? 0 : mine ? 1 : 2]++; store.beaten[g.botId] = b; g.chat = mine === 1 ? 'Well played. That one is yours.' : mine ? 'A fair result.' : 'Good fight. Again?'; }
     if (g.mode === 'echo' && g.game.ply >= 6) note = echoLearn(g.game, other(me), 1 - mine, op?.name.split(':')[0]);
-    if (g.game.ply >= 2 || g.fen) store.games.unshift({ id: g.id, t: Date.now(), mode: g.mode, variant: g.variant, fen: g.game.startFen === START_FEN ? '' : g.game.startFen, moves: g.game.history.map((h) => h.uci).join(' '), color: me, winner, reason, tc: g.tc?.name || '', pool: g.pool, rated: !!g.rated, diff, r: solo ? 0 : Math.round(before), opp: solo ? null : { name: g.opp.name, r: Math.round(g.opp.r || 0), look: g.opp.look }, names: g.names, eco: op?.name || '' });
+    if (g.game.ply >= 2 || g.fen) store.games.unshift({ id: g.id, tm: g.times.slice(0, g.game.ply), t: Date.now(), mode: g.mode, variant: g.variant, fen: g.game.startFen === START_FEN ? '' : g.game.startFen, moves: g.game.history.map((h) => h.uci).join(' '), color: me, winner, reason, tc: g.tc?.name || '', pool: g.pool, rated: !!g.rated, diff, r: solo ? 0 : Math.round(before), opp: solo ? null : { name: g.opp.name, r: Math.round(g.opp.r || 0), look: g.opp.look }, names: g.names, eco: op?.name || '' });
     if (store.games.length > 300) store.games.length = 300;
     award(app, { game: g, mine }); persist(); save(); play(mine === 1 || solo && winner ? 'win' : mine === 0 ? 'lose' : 'draw'); buzz([30, 60, 30]); render();
     setTimeout(() => { if (!dead) endSheet(mine, diff, note); }, 650);
@@ -159,7 +160,7 @@ export function gameScreen(app, root) {
   const A = {
     async back() { if (g.mode === 'online' && !g.result) { if (!await confirmSheet('Leave this game?', 'Leaving counts as resigning.', 'Leave', 'Stay')) return; g.link.send({ t: 'resign' }); finish(other(me), 'resignation'); } app.go(g.mode === 'drill' ? g.drill.back : 'home'); },
     flip() { board.flip(); if (solo) g.flip = board.flipped; render(true); }, first: () => step(0), prev: () => step(view - 1), next: () => step(view + 1), last: () => step(g.game.ply), ply: (d) => step(+d.i),
-    takeback() { if (g.result || g.rated) return; botTok++; app.engine.cancel(); g.thinking = false; g.game.undo(); if (!solo && g.game.turn !== me) g.game.undo(); view = g.game.ply; if (g.clocks) g.t0 = g.game.ply >= 2 ? performance.now() : 0; persist(); render(); if (!solo && g.game.turn !== me) think(); },
+    takeback() { if (g.result || g.rated) return; botTok++; app.engine.cancel(); g.thinking = false; g.game.undo(); if (!solo && g.game.turn !== me) g.game.undo(); g.times.length = Math.min(g.times.length, g.game.ply); g.mt = performance.now(); view = g.game.ply; if (g.clocks) g.t0 = g.game.ply >= 2 ? performance.now() : 0; persist(); render(); if (!solo && g.game.turn !== me) think(); },
     async hint() { if (!canMove()) return; const ply = g.game.ply; toast('Looking'); try { const a = await app.engine.analyse(g.game, { depth: 14, ms: 700 }); if (g.game.ply !== ply || dead) return; const v = g.game.find(a.lines[0].uci); board.setArrows([{ from: v.from, to: v.to, kind: 'best' }]); } catch { toast('No hint available right now'); } },
     async resign() { if (g.result) return; if (!await confirmSheet(g.mode === 'drill' ? 'Give up this attempt?' : 'Resign this game?', solo ? 'The player to move loses.' : 'Your opponent wins.', g.mode === 'drill' ? 'Give up' : 'Resign', 'Keep playing') || g.result) return; if (g.mode === 'online') g.link.send({ t: 'resign' }); finish(other(solo ? g.game.turn : me), 'resignation'); },
     async draw() {
@@ -207,7 +208,7 @@ export function gameScreen(app, root) {
     g.link.on = { message: onMsg, status(s, text) { g.ready = s === 'open' || !!g.link.conn?.open; clearTimeout(lostT); if (s === 'open') { g.link.send(syncMsg()); toast('Connected'); } else if (!g.result) { toast(text); lostT = setTimeout(() => { if (!dead && !g.result && !g.ready) { g.ready = true; finish(g.game.ply > 4 ? me : null, 'abandoned'); } }, 60000); } if (!dead) render(true); } };
     g.ready = !!g.link.conn?.open; for (const m of g.link.held?.splice(0) || []) onMsg(m);
   }
-  play(g.game.ply ? 'tick' : 'start'); if (g.clocks && g.game.ply >= 2 && !g.t0 && !g.result) g.t0 = performance.now();
+  g.mt = performance.now(); play(g.game.ply ? 'tick' : 'start'); if (g.clocks && g.game.ply >= 2 && !g.t0 && !g.result) g.t0 = performance.now();
   render(true); if (!g.result) { const st = g.game.status(); if (st.over) finish(st.winner, st.reason); else think(); }
   const vis = () => { if (document.hidden) persist(); }; document.addEventListener('visibilitychange', vis);
   return () => {

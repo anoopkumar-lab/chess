@@ -86,6 +86,7 @@ export const FACES = {
   ryu: F(4, 'part', '#1c1518', 'shirt', { glasses: 'thin', teeth: 1, brow: 2 }),
   aurora: F(0, 'quiff', '#d3a55c', 'shirt', { beard: 'stubble', mouth: 'flat', brow: 2.2, eye: '#4a7aa0' }),
   zenith: F(1, 'sidebob', '#e9edf5', 'roll', { lash: 1, mouth: 'soft', eye: '#35c4d8', lips: '#8f5a78', brow: 1.4, glow: 1 }),
+  coach: F(3, 'part', '#5a4a44', 'roll', { glasses: 'round', beard: 'stubble', teeth: 1, brow: 1.8 }),
   // ---- faces for the player ----
   ana: F(3, 'waves', '#2a1a18', 'tee', { lash: 1, lips: '#a8484f' }), max: F(1, 'short', '#6b4528', 'hoodie', {}), ivy: F(0, 'bob', '#8a4a28', 'roll', { lash: 1, glasses: 'round', mouth: 'soft' }),
   dev: F(4, 'quiff', '#1c1518', 'shirt', { beard: 'full', brow: 2 }), noa: F(2, 'curly', '#3a241a', 'tee', { mouth: 'soft' }), kai: F(1, 'messy', '#1b161d', 'hoodie', { eye: '#2e2220' }),
