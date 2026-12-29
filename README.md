@@ -11,6 +11,7 @@ A chess app that runs in any modern browser and installs to a phone's home scree
 - **Glicko-2 ratings** for bullet, blitz, rapid, no clock, variants and puzzles.
 - **Two players** on one device, or an **online friend** through an invite link.
 - **Chess960, King of the Hill and Three-check**, and 12 clock settings.
+- **Optional sign-in** with Google through Firebase. Progress from several devices is merged, never overwritten (`js/cloud.js`, `js/merge.js`; the project settings are in `js/cloud-config.js`).
 - **Game report** after every game: a coach's comment, accuracy, a rough rating, good finds, move grades, time use and running strengths by area (`js/report.js`; the scale is measured by `tools/accuracy.mjs`).
 - **Puzzle Path** for beginners: 7 stages and 36 levels with stars, stage tests and badges, from mate in one with each piece to mate in three. Built by `tools/path-candidates.py` and `tools/path.mjs`; the plan is `js/path-plan.js`.
 - **23,823 puzzles** in 25 difficulty levels and 61 themes: rated, daily, rush, survival, by theme, and your own mistakes.

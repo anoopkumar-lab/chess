@@ -3,7 +3,7 @@ import { NAME } from './name.js';
 import { newRating } from './glicko.js';
 import { renameOld } from './bots.js';
 const KEY = 'tabiya.v1'; // the app's first name; never change it, or saved progress is lost
-const fresh = () => ({
+export const fresh = () => ({
   v: 1, name: 'You', look: 'you #f2a93b #ffffff', onboarded: false, start: 1000,
   ratings: {}, games: [], beaten: {}, live: null,
   puzzles: { rating: null, seen: [], solved: 0, tried: 0, streak: 0, bestStreak: 0, daily: {}, rush: {}, mistakes: [], level: 0 },
@@ -20,10 +20,12 @@ export const store = S;
 let t, off = false;
 export function save(now) {
   clearTimeout(t); if (off) return;
-  const w = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { if (S.games.length > 40) { S.games.length = 40; w(); } } };
+  const w = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); dispatchEvent(new Event('chess-saved')); } catch { if (S.games.length > 40) { S.games.length = 40; w(); } } };
   now ? w() : (t = setTimeout(w, 250));
 }
 addEventListener('pagehide', () => save(true));
+/** Take in merged progress. The settings object keeps its identity because screens hold on to it. */
+export function adopt(n) { const set = Object.assign(S.set, n.set), live = S.live; for (const k of Object.keys(S)) if (!(k in n)) delete S[k]; Object.assign(S, n, { set, live: n.live ?? (n.live === null ? null : live) }); }
 export const rating = (pool) => (S.ratings[pool] ||= newRating(S.start));
 export const puzzleRating = () => (S.puzzles.rating ||= newRating(S.start));
 export const POOLS = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', classical: 'No clock', variants: 'Variants' };

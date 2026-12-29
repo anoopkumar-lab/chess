@@ -11,9 +11,10 @@ import { loadPieces, forcedDark } from './paint.js';
 import { pathScreen, levelScreen } from './path.js';
 import { puzzleHome, puzzleScreen, coordsScreen } from './puzzles.js';
 import { learnHome, lessonScreen, trainerHome, trainScreen } from './learn.js';
+import { begin as beginCloud, cloud } from './cloud.js';
 import { reviewScreen, analysisScreen } from './review.js';
 
-const app = { version: '1.3.0', engine: new Engine(), core: null, go, theme };
+const app = { version: '1.4.0', engine: new Engine(), core: null, go, theme };
 const TABS = [['home', 'play', 'Play'], ['puzzles', 'puzzle', 'Puzzles'], ['learn', 'learn', 'Learn'], ['analysis', 'review', 'Analyse'], ['you', 'you', 'You']];
 const ROUTES = {
   home: [S.home, 'home'], bots: [S.bots, 'home'], echo: [S.echo, 'home'], friend: [S.friend, 'home'], join: [S.join, 'home'], game: [gameScreen], puzzles: [puzzleHome, 'puzzles'], puzzle: [puzzleScreen], path: [pathScreen, 'puzzles'], level: [levelScreen], coords: [coordsScreen],
@@ -37,6 +38,7 @@ $('nav').innerHTML = TABS.map(([r, i, l]) => `<button data-act="tab" data-r="${r
 try {
   const bytes = await fetch(new URL('./engine.wasm', import.meta.url)).then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); });
   [app.core] = await Promise.all([loadEngine(bytes, 0), loadPieces()]); buildBook(Game, app.core); addEventListener('hashchange', render); render(); $('#boot')?.remove(); if (!store.onboarded) S.welcome(app);
+  let seen = ''; beginCloud(() => { dispatchEvent(new Event('chess-cloud')); if (cloud.state !== 'ok') return; app.theme(); const now = [store.games.length, store.puzzles.solved, store.name, store.look, Object.keys(store.lessons).length].join(); if (now !== seen && ['home', 'you', 'puzzles', 'learn', 'path'].includes(cur || 'home') && !document.querySelector('.scrim')) render(); seen = now; });
 } catch (e) { console.error(e); $('#boot').innerHTML = `<p>${NAME} could not start.</p><p>Check your connection and reload the page.</p>`; }
 addEventListener('unhandledrejection', (e) => console.error(e.reason));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then((r) => r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast(`An update is ready. It applies next time you open ${NAME}.`); }); })).catch(() => {});
