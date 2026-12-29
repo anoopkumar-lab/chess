@@ -54,8 +54,8 @@ export function findOf(g, moves, i) {
   return i && moves[i - 1].drop >= 10 && !(h.capture && prev.to === h.to) ? 'punish' : '';
 }
 // ---- strength from accuracy ----
-/** Accuracy that bots of each rating reach against an equal, measured by tools/accuracy.mjs. */
-const RATE = [200, 500, 800, 1100, 1400, 1700, 2000, 2300, 2600, 3000];
+/** Accuracy that bots of each rating reach against an equal, measured by tools/accuracy.mjs. The measurement predates `lift` in brain.js, so the ratings here are the labels those bots carry now. */
+const RATE = [150, 400, 650, 950, 1250, 1550, 1850, 2170, 2515, 2970];
 const CURVE = { // smoothed, so that more accuracy never means a lower rating
   all: [71.6, 78.5, 82.3, 85.2, 88.2, 90.5, 92, 93.3, 95.7, 98.8], opening: [69.9, 77, 80.5, 83.5, 87, 90, 92.3, 93.9, 95.4, 97.2], tactics: [66, 78, 85.5, 89, 91, 92.3, 93.5, 95, 96.8, 99.5],
   strategy: [66, 75, 79, 83.5, 86, 87.5, 89, 91.2, 94.3, 98.7], endgame: [76.4, 85.5, 89.3, 92, 94.5, 96, 96.8, 97.4, 98.2, 99.3],

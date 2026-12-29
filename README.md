@@ -23,7 +23,7 @@ A chess app that runs in any modern browser and installs to a phone's home scree
 
 Written for this app in AssemblyScript and compiled to `js/engine.wasm` (about 35 KB). It uses bitboards and an alpha-beta search, with evaluation weights tuned on its own self-play games. No third-party engine code is included.
 
-Bot ratings were measured against Stockfish at set strengths, 60 games per test. The levels tested from 1600 to 2800 landed within 65 points of their label, each with an error of about 90 points. Levels below 1200 were measured by playing the bots against each other and are estimates. These ratings come from computer games, so they may differ from chess.com ratings.
+The strength table was fitted against Stockfish at set strengths, 60 games per test. The levels tested from 1600 to 2800 landed within 65 points of their label, each with an error of about 90 points. Levels below 1200 were measured by playing the bots against each other and are estimates. Since 1.4.1 every bot plays above that table (`lift` in `js/brain.js`: about 150 points from 600 to 2000, less at both ends), because people found them soft for their rating. None of this is a FIDE rating. Matching one needs results from players who have one.
 
 ## Online play
 

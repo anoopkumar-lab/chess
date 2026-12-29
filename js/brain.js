@@ -25,8 +25,13 @@ export const LADDER = [
   [3000, 0, 0, 0, 0, 450000],
   [3200, 0, 0, 0, 0, 4000000],
 ];
+/**
+ * Bots play above the row they are named for, because people found them soft for their rating (December 2026):
+ * 50 points at 200, 150 from 600 to 2000, then fading to nothing at the top, where the engine has no more to give.
+ */
+export const lift = (r) => (r < 600 ? 50 + Math.max(0, r - 200) / 4 : r < 2000 ? 150 : Math.max(0, (3200 - r) / 8));
 export function strength(r) {
-  const L = LADDER;
+  const L = LADDER; r += lift(r);
   if (r <= L[0][0]) r = L[0][0]; if (r >= L.at(-1)[0]) r = L.at(-1)[0];
   let i = 0; while (i < L.length - 2 && r > L[i + 1][0]) i++;
   const [a, b] = [L[i], L[i + 1]], t = (r - a[0]) / (b[0] - a[0]), mix = (k) => a[k] + (b[k] - a[k]) * t;

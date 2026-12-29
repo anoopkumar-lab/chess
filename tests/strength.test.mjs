@@ -1,0 +1,3 @@
+// Bots play a little above their label, always in order, and never past the engine's top level.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { lift } from '../js/brain.js'; import { BOTS } from '../js/bots.js';
+test('the lift keeps every bot in order', () => { let last = 0; for (let r = 200; r <= 3200; r += 10) { const e = r + lift(r); assert.ok(e > last && e <= 3200 && lift(r) >= 0 && lift(r) <= 150, String(r)); last = e; } assert.equal(lift(900), 150); assert.equal(lift(200), 50); assert.equal(lift(3200), 0); assert.ok(BOTS.every((b, i) => !i || b.r > BOTS[i - 1].r)); });
