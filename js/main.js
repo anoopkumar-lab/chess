@@ -15,7 +15,7 @@ import { addFriend, watch } from './friends.js';
 import { begin as beginCloud, cloud } from './cloud.js';
 import { reviewScreen, analysisScreen } from './review.js';
 
-const app = { version: '1.5.2', engine: new Engine(), core: null, go, theme };
+const app = { version: '1.5.3', engine: new Engine(), core: null, go, theme };
 const TABS = [['home', 'play', 'Play'], ['puzzles', 'puzzle', 'Puzzles'], ['learn', 'learn', 'Learn'], ['analysis', 'review', 'Analyse'], ['you', 'you', 'You']];
 const ROUTES = {
   home: [S.home, 'home'], bots: [S.bots, 'home'], echo: [S.echo, 'home'], friend: [S.friend, 'home'], join: [S.join, 'home'], add: [addFriend, 'home'], game: [gameScreen], puzzles: [puzzleHome, 'puzzles'], puzzle: [puzzleScreen], path: [pathScreen, 'puzzles'], level: [levelScreen], coords: [coordsScreen],
